@@ -18,6 +18,8 @@ export function AddAccountForm({ email: initial = "", onDone }: { email?: string
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [advanced, setAdvanced] = useState(false);
+  /** Microsoft hosts the domain, but the mailbox is reached through another server (some schools). */
+  const [other, setOther] = useState(false);
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +86,7 @@ export function AddAccountForm({ email: initial = "", onDone }: { email?: string
   );
 
   const google = found?.oauth === "google";
-  const passwordAllowed = !!found && found.oauth !== "microsoft";
+  const passwordAllowed = !!found && (found.oauth !== "microsoft" || other);
 
   return (
     <form className="dialog-form add-account" onSubmit={next}>
@@ -100,6 +102,7 @@ export function AddAccountForm({ email: initial = "", onDone }: { email?: string
           onChange={(e) => {
             setEmail(e.target.value.trim());
             setFound(null);
+            setOther(false);
             setError(null);
           }}
         />
@@ -110,7 +113,20 @@ export function AddAccountForm({ email: initial = "", onDone }: { email?: string
         </button>
       )}
       {waiting && <p className="dialog-text">{t("finishInBrowser")}</p>}
-      {found?.oauth === "microsoft" && !found.oauthReady && <p className="error-text">{t("noMicrosoft")}</p>}
+      {found?.oauth === "microsoft" && !found.oauthReady && !other && <p className="error-text">{t("noMicrosoft")}</p>}
+      {found?.oauth === "microsoft" && !other && (
+        <button
+          type="button"
+          className="link-button left"
+          onClick={() => {
+            setOther(true);
+            setAdvanced(true);
+            setServers({ ...found.servers, imapHost: "", smtpHost: "" });
+          }}
+        >
+          {t("otherServer")}
+        </button>
+      )}
       {passwordAllowed && (
         <>
           {google && found.oauthReady && <p className="dialog-text or">{t("orAppPassword")}</p>}

@@ -248,6 +248,7 @@ mail.bayfield.dev/
 ## 🐳 • Docker Deployment
 
 ```sh
+docker login ghcr.io                 # while the image is private: a token with read:packages
 cp .env.example .env                 # POSTGRES_PASSWORD
 cp server/.env.example server/.env   # PUBLIC_URL, SECRET_KEY, OIDC_*, MICROSOFT_*
 docker compose up -d
