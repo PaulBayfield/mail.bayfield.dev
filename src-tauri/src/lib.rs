@@ -39,8 +39,15 @@ pub(crate) fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+/// Said once for the whole app: the updater brings a second TLS library, and there must be no doubt
+/// which one is used.
+pub(crate) fn use_post_quantum_tls() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    use_post_quantum_tls();
     let client = reqwest::Client::builder()
         // Shown in Settings → Security.
         .user_agent(format!("Mail-Desktop/{} ({})", env!("CARGO_PKG_VERSION"), std::env::consts::OS))
@@ -58,6 +65,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![shell::MINIMIZED_ARG])))
+        .plugin(tauri_plugin_process::init())
+        // Installs the signed artifacts of the GitHub releases over the current version.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState { session: RwLock::new(session::load()), client, live: Mutex::new(None) })
         .register_asynchronous_uri_scheme_protocol("mail", |ctx, request, responder| {
             let app = ctx.app_handle().clone();

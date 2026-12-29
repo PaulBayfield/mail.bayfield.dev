@@ -12,6 +12,8 @@ import { listPath, useThreads } from "./lib/threads";
 import { DesktopGate, Splash, WindowControls } from "./components/desktop";
 import { AddAccountDialog, Welcome } from "./components/AddAccount";
 import { Composer, type ComposerStart } from "./components/Composer";
+import { watchUpdates } from "./lib/updater";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { NO_FILTERS, type Filters } from "./lib/filters";
 import { ContextMenu, Tooltips, type MenuEntry, type MenuState } from "./components/menus";
 import { useSearch } from "./components/search";
@@ -211,6 +213,8 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
       toast((e as Error).message, "error");
     }
   };
+
+  useEffect(watchUpdates, []);
 
   // The stylesheet reads it ("Privacy mode" in mail.css).
   useLayoutEffect(() => {
@@ -505,7 +509,12 @@ function Frame({
       windowControls={isTauri ? <WindowControls /> : undefined}
       className={open ? "reading" : undefined}
       location={useMemo(() => ({ at: "mail" }), [JSON.stringify(route)])}
-      subbar={broken && <AccountProblem app={app} email={broken.email} />}
+      subbar={
+        <>
+          <UpdateBanner />
+          {broken && <AccountProblem app={app} email={broken.email} />}
+        </>
+      }
       fab={
         !open && !none ? (
           <button className="fab" aria-label={t("compose")} onClick={() => compose({ kind: "new" })}>

@@ -38,6 +38,27 @@ jobs:
         env:
           # The address already filled in on the sign-in screen (optional).
           VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
+          # Signs the installers for the in-app updater. Must match the pubkey in tauri.conf.json.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+
+      # What the in-app updater reads (releases/latest/download/latest.json): each kind of installation
+      # gets its own installer, with its signature.
+      - name: Describe the update
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs");
+            const version = require("./package.json").version;
+            const bundle = "src-tauri/target/release/bundle/";
+            const file = (dir, end) => {
+              const name = fs.readdirSync(bundle + dir).find((f) => f.endsWith(end) && f.includes(version));
+              return { signature: fs.readFileSync(bundle + dir + "/" + name + ".sig", "utf8").trim(), url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/v${version}/${encodeURIComponent(name)}` };
+            };
+            const exe = file("nsis", "-setup.exe");
+            fs.writeFileSync("latest.json", JSON.stringify({ version, pub_date: new Date().toISOString(), platforms: { "windows-x86_64": exe, "windows-x86_64-nsis": exe, "windows-x86_64-msi": file("msi", ".msi") } }, null, 2));
+          '
+          cat latest.json
 
       - name: Attach the installers to the release
         shell: bash
@@ -46,4 +67,4 @@ jobs:
         run: |
           tag="v$(node -p "require('./package.json').version")"
           gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
-          gh release upload "$tag" src-tauri/target/release/bundle/nsis/*-setup.exe src-tauri/target/release/bundle/msi/*.msi --clobber
+          gh release upload "$tag" src-tauri/target/release/bundle/nsis/*-setup.exe{,.sig} src-tauri/target/release/bundle/msi/*.msi{,.sig} latest.json --clobber

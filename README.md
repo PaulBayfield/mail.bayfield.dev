@@ -174,8 +174,12 @@ npm run tauri dev     # starts the web dev server too
 npm run tauri build   # installers in src-tauri/target/release/bundle
 ```
 
-The `desktop` workflow builds the Windows installers and attaches them to the version's release. They
-aren't code-signed (SmartScreen may ask to confirm), and there's no automatic update yet.
+Pushing a tag like `v0.4.0` builds the Windows installers and attaches them to the version's release. They
+aren't code-signed (SmartScreen may ask to confirm).
+
+The app looks for a new release when it starts and every six hours, and installs it in place once you
+agree. Updates are signed: `npm run tauri build` needs `TAURI_SIGNING_PRIVATE_KEY`, the key whose public
+half is in `tauri.conf.json` (`npx tauri signer generate` for a fork).
 
 
 ## 🔐 • Sign-in & Security
