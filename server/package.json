@@ -1,7 +1,7 @@
 {
   "name": "mail-server",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Mail API, IMAP sync and static host for the web build",
   "engines": {
