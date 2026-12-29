@@ -1,0 +1,31 @@
+services:
+  mail:
+    image: ghcr.io/paulbayfield/mail.bayfield.dev:latest
+    build: .
+    env_file: server/.env
+    environment:
+      DATABASE_URL: postgres://mail:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@mail-db:5432/mail
+    ports:
+      - "8870:8870"
+    depends_on:
+      mail-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mail-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: mail
+      POSTGRES_USER: mail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - mail-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mail -d mail"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  mail-db:

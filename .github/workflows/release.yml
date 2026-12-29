@@ -1,0 +1,49 @@
+name: desktop
+
+# Builds the Windows installers and attaches them to the version's GitHub release. deployment.yaml
+# creates that release; this runs on demand, or when a version tag is pushed by hand.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      - name: Test
+        run: cargo test --lib
+        working-directory: src-tauri
+
+      - run: npm run tauri build
+        env:
+          # The address already filled in on the sign-in screen (optional).
+          VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
+
+      - name: Attach the installers to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          gh release upload "$tag" src-tauri/target/release/bundle/nsis/*-setup.exe src-tauri/target/release/bundle/msi/*.msi --clobber
