@@ -50,6 +50,11 @@ This is a personal project built for my own use, not a polished product: expect 
   account (with pictures, or your own HTML), attachments by drag and drop, and a few seconds to take back a message after sending it.
 - **Your layout**: reading pane on the right, below or hidden; one, two or three lines per
   conversation; three spacings; previews, initials and date groups on or off.
+- **Drag** conversations from the list to a folder: their account unfolds, the others refuse them.
+- **Filters** to combine: unread, starred, attachments, sent directly to you, people you've written to,
+  newsletters or none, period, account.
+- **Technical details** of a message (⋯ menu): the servers it went through with their IPs, SPF, DKIM and
+  DMARC, its raw headers, and the original as `.eml`.
 - **Right-click** anything for its menu (`Shift` + right-click for the browser's), hover a conversation
   for quick actions, a person for their card, a link in a mail for where it really goes.
 - **Search** in everything downloaded (`from:`, `to:`, `subject:`, `has:attachment`, `is:unread`,

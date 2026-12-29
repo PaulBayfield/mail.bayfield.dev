@@ -2,7 +2,7 @@
 // folded; the last one and the unread ones are open.
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronUp, Copy, Mail, MoreHorizontal, Printer, Search, Spinner, Star, useShell, useToast } from "@paulbayfield/ui";
+import { ArrowLeft, ChevronDown, ChevronUp, Copy, Info, Mail, MoreHorizontal, Printer, Search, Spinner, Star, useShell, useToast } from "@paulbayfield/ui";
 import { accountName, isPicture, partUrl, type Address, type Conversation, type Message } from "../lib/api";
 import { useApp } from "../lib/app";
 import { openExternal } from "../lib/desktop";
@@ -17,6 +17,7 @@ import { FolderInput, Forward, Reply, ReplyAll } from "./icons";
 import { MailBody } from "./MailBody";
 import { cleanEntries } from "./menus";
 import { useFolderName } from "./Sidebar";
+import { Technical } from "./Technical";
 
 export function ThreadView({ conversation: c, loading, error }: { conversation: Conversation | undefined; loading: boolean; error: string | null }) {
   const { t, settings } = useSettings();
@@ -160,6 +161,7 @@ function Card({ message: m, open, toggle }: { message: Message; open: boolean; t
   const app = useApp();
   const toast = useToast();
   const [details, setDetails] = useState(false);
+  const [tech, setTech] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const mine = app.isMe(m.fromAddress);
   const name = mine ? t("me") : m.fromName || m.fromAddress;
@@ -180,10 +182,14 @@ function Card({ message: m, open, toggle }: { message: Message; open: boolean; t
         !mine && { label: t("mailFrom", { name }), icon: <Search size={14} />, onClick: () => app.navigate({ name: "search", q: `from:${m.fromAddress}` }) },
         { label: t("copyAddress"), icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(m.fromAddress).then(() => toast(t("copied"))) },
         open && { label: t("print"), icon: <Printer size={14} />, onClick: () => frame.current?.contentWindow?.print() },
+        "separator",
+        { label: t("technical"), icon: <Info size={14} />, onClick: () => setTech(true) },
       ]),
     );
 
   return (
+    <>
+    {tech && <Technical message={m} onClose={() => setTech(false)} />}
     <article
       className={`card${open ? " open" : ""}${m.seen ? "" : " unread"}`}
       onContextMenu={(e) => {
@@ -247,6 +253,8 @@ function Card({ message: m, open, toggle }: { message: Message; open: boolean; t
               <People label={t("bcc")} list={bcc} />
               <dt>{t("date")}</dt>
               <dd>{f.fullDate(m.date)}</dd>
+              <dt />
+              <dd><button className="link-button small" onClick={() => setTech(true)}>{t("technical")}</button></dd>
             </dl>
           )}
           {m.bodyLoaded && !m.bodyHtml && !m.bodyText ? <p className="muted">{t("emptyMessage")}</p> : m.bodyLoaded && <MailBody message={m} frame={frame} onMenu={more} />}
@@ -265,6 +273,7 @@ function Card({ message: m, open, toggle }: { message: Message; open: boolean; t
         </div>
       )}
     </article>
+    </>
   );
 }
 

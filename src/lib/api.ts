@@ -155,6 +155,29 @@ export type Undo = { id: string; folderId: string; seen: boolean; flagged: boole
 
 /** The address of something the browser loads by itself (a picture, a download). */
 export const mediaUrl = (path: string) => `${serverUrl()}/api/app${path}`;
+/** Shared with the server (server/src/technical.ts, threads.ts). */
+export interface TechnicalDetails {
+  senderIp: string;
+  senderHost: string;
+  originIp: string;
+  returnPath: string;
+  replyTo: string;
+  mailer: string;
+  listId: string;
+  spam: string;
+  auth: { method: string; result: string; detail: string }[];
+  signatures: { domain: string; selector: string; algorithm: string }[];
+  hops: { from: string; by: string; ip: string; protocol: string; tls: string; date: string | null; delay: number | null }[];
+  messageId: string;
+  folder: string;
+  uid: string;
+  internalDate: string | null;
+  size: number;
+  flags: string[];
+  labels: string[];
+  headers: string;
+}
+
 export const partUrl = (messageId: string, a: Attachment, download = false) => mediaUrl(`/messages/${messageId}/parts/${a.part}${download ? "?download=1" : ""}`);
 
 /** Shared with the server (server/src/accounts.ts). */

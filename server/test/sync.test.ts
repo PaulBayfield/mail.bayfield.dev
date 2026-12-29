@@ -96,6 +96,27 @@ test("connecting fetches the mail, its text and attachments", options, async () 
   assert.equal((await threads("q=cafe"))[0]?.threadId, thread, "found without its accent");
 });
 
+test("a message's technical details and original", options, async () => {
+  const [m] = (await call(`/app/threads/${thread}`)).messages;
+  const d = await call(`/app/messages/${m.id}/technical`);
+  assert.equal(d.messageId, "<one@example.test>");
+  assert.equal(d.folder, "INBOX");
+  assert.match(d.headers, /^Subject: /im);
+  assert.doesNotMatch(d.headers, /The café is open/);
+  assert.ok(d.size > 0 && d.hops.length > 0);
+  assert.match((await call(`/app/messages/${m.id}/source`)).toString(), /Message-ID: <one@example.test>[\s\S]*menu\.txt/i);
+  await assert.rejects(call("/app/messages/999999/technical"), /404/);
+});
+
+test("the list's filters", options, async () => {
+  const found = async (q: string) => (await threads(q)).some((x) => x.threadId === thread);
+  const today = new Date(Date.now() - 3600_000).toISOString();
+  for (const q of ["unread=1", "files=1", "direct=1", "from=nonews", `since=${today}`, `unread=1&files=1&direct=1&since=${today}&account=${accountId}`]) assert.equal(await found(q), true, q);
+  for (const q of ["starred=1", "from=news", "from=known", `since=${new Date(Date.now() + 86400_000).toISOString()}`, "files=1&starred=1"]) assert.equal(await found(q), false, q);
+  await assert.rejects(threads("since=never"), /400/);
+  await assert.rejects(threads("from=nobody"), /400/);
+});
+
 test("new mail arrives by itself, in its conversation", options, async () => {
   await smtp().sendMail({ from: "Sam Okafor <sam@example.test>", to: "alex@example.test", subject: "Re: Déjà vu", messageId: "<two@example.test>", inReplyTo: "<one@example.test>", references: "<one@example.test>", text: "And the terrace too." });
   const t = await until("the second mail", async () => (await threads()).find((x) => x.threadId === thread && x.count === 2));

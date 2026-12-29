@@ -8,7 +8,7 @@
 //
 // Opening a message or an attachment uses a second connection, so it never waits for a long sync.
 
-import type { FetchMessageObject, ImapFlow, ListResponse } from "imapflow";
+import type { FetchMessageObject, FetchQueryObject, ImapFlow, ListResponse } from "imapflow";
 import { BODY_DAYS, SYNC_MINUTES } from "./config.ts";
 import { credentials, getAccount, imapClient, reason, type Account } from "./accounts.ts";
 import { sha256 } from "./crypto.ts";
@@ -667,17 +667,35 @@ export async function loadBodies(accountId: string, ids: string[]) {
   if (rows.length) await aux(accountId, (client) => fetchBodies(client, accountId, [...rows]));
 }
 
-/** Downloads one MIME part of a message, decoded. */
-export async function downloadPart(message: { accountId: string; uid: string | null; remoteFolderId: string }, part: { part: string; encoding: string }): Promise<Buffer> {
+type Remote = { accountId: string; uid: string | null; remoteFolderId: string };
+
+/** Asks the mail server about one message. */
+async function fetchMessage(message: Remote, query: FetchQueryObject): Promise<FetchMessageObject & { path: string }> {
   const [folder] = await sql<{ path: string }[]>`SELECT path FROM folders WHERE id = ${message.remoteFolderId}`;
   if (!folder || !message.uid) throw new Error("This message is being moved. Try again in a moment.");
   return aux(message.accountId, async (client) => {
     if (!client.mailbox || client.mailbox.path !== folder.path) await client.mailboxOpen(folder.path, { readOnly: true });
-    const m = await client.fetchOne(message.uid!, { uid: true, bodyParts: [part.part] }, { uid: true });
-    const raw = m ? m.bodyParts?.get(part.part) : undefined;
-    if (!raw) throw new Error("The server no longer has this message");
-    return decodeTransfer(raw, part.encoding);
+    const m = await client.fetchOne(message.uid!, { uid: true, ...query }, { uid: true });
+    if (!m) throw new Error("The server no longer has this message");
+    return Object.assign(m, { path: folder.path });
   });
+}
+
+/** Downloads one MIME part of a message, decoded. */
+export async function downloadPart(message: Remote, part: { part: string; encoding: string }): Promise<Buffer> {
+  const raw = (await fetchMessage(message, { bodyParts: [part.part] })).bodyParts?.get(part.part);
+  if (!raw) throw new Error("The server no longer has this message");
+  return decodeTransfer(raw, part.encoding);
+}
+
+/** The headers as they arrived, and what the mail server knows of the message. */
+export const fetchHeaders = (message: Remote) => fetchMessage(message, { headers: true, internalDate: true, size: true, flags: true, labels: true });
+
+/** The whole message, as it arrived. */
+export async function downloadSource(message: Remote): Promise<Buffer> {
+  const { source } = await fetchMessage(message, { source: true });
+  if (!source) throw new Error("The server no longer has this message");
+  return source;
 }
 
 /** After sending: files the message in Sent (when the provider doesn't) and marks the original as answered. */

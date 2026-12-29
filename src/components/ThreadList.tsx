@@ -1,18 +1,21 @@
 // The conversation list: one line each (two when it's narrow), with its account's colour. Click the
 // avatar, or press X, to select several.
 
-import { Fragment, useEffect, useRef, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, type DragEvent, type MouseEvent } from "react";
 import { Check, Columns, FileText, Filter, Paperclip, Pencil, Search, Spinner, Star, Trash, X, useShell } from "@paulbayfield/ui";
 import type { DraftRow, Thread } from "../lib/api";
 import { useApp } from "../lib/app";
+import { NO_FILTERS, isFiltered } from "../lib/filters";
+import { endDrag, startDrag } from "../lib/drag";
 import { useSettings } from "../lib/settings";
 import { mainPeople, peopleLine, useAct } from "./actions";
 import { FolderInput, Inbox } from "./icons";
 import { htmlText } from "./common";
 import { Face } from "./Face";
+import { FilterButton, FilterChips, type FilterProps } from "./FilterMenu";
 import { useViewMenu } from "./ViewOptions";
 
-export function ThreadList({ unreadOnly, setUnreadOnly, serverSearch, setServerSearch }: { unreadOnly: boolean; setUnreadOnly: (on: boolean) => void; serverSearch: boolean; setServerSearch: (on: boolean) => void }) {
+export function ThreadList({ filters, setFilters, serverSearch, setServerSearch }: FilterProps & { serverSearch: boolean; setServerSearch: (on: boolean) => void }) {
   const { t, f, settings } = useSettings();
   const app = useApp();
   const { list, route, open, selected, setSelected, account } = app;
@@ -52,12 +55,19 @@ export function ThreadList({ unreadOnly, setUnreadOnly, serverSearch, setServerS
     app.openThread(th.threadId);
   };
 
+  const { mobile } = useShell();
+  const drag = (e: DragEvent, th: Thread) => {
+    const targets = selected.has(th.threadId) ? threads.filter((x) => selected.has(x.threadId)) : [th];
+    startDrag(e, targets, targets.length > 1 ? t("selectedCount", { n: targets.length }) : bare(th.subject) || t("noSubject"));
+  };
+
   const sentView = route.name === "sent" || (route.name === "folder" && app.mailbox?.accounts.some((a) => a.folders.some((f) => f.id === route.id && f.role === "sent")) === true);
   const many = (app.mailbox?.accounts.length ?? 0) > 1;
 
   return (
     <section className={`list${selected.size ? " selecting" : ""}`} aria-label={t("conversations")}>
-      {selected.size ? <SelectionBar /> : <ListBar unreadOnly={unreadOnly} setUnreadOnly={setUnreadOnly} />}
+      {selected.size ? <SelectionBar /> : <ListBar filters={filters} setFilters={setFilters} />}
+      <FilterChips filters={filters} setFilters={setFilters} />
       <div className="list-scroll" ref={box}>
         {threads.map((th, i) => {
           const group = settings.groupDates ? f.dateGroup(th.date) : "";
@@ -71,6 +81,9 @@ export function ThreadList({ unreadOnly, setUnreadOnly, serverSearch, setServerS
             <div
               data-thread={th.threadId}
               className={`thread${th.unread ? " unread" : ""}${open === th.threadId ? " active" : ""}${isSelected ? " selected" : ""}`}
+              draggable={!mobile}
+              onDragStart={(e) => drag(e, th)}
+              onDragEnd={endDrag}
               onClick={(e) => click(e, th)}
               onContextMenu={(e) => {
                 if (e.shiftKey) return;
@@ -131,7 +144,7 @@ export function ThreadList({ unreadOnly, setUnreadOnly, serverSearch, setServerS
             {serverSearch ? t("searchedServer") : <button className="text-button" onClick={() => setServerSearch(true)}>{t("searchServer")}</button>}
           </p>
         )}
-        {list.threads && !threads.length && !list.error && <Empty />}
+        {list.threads && !threads.length && !list.error && <Empty clear={isFiltered(filters) ? () => setFilters(NO_FILTERS) : undefined} />}
         {!list.threads && list.loading && <Skeleton />}
       </div>
     </section>
@@ -156,7 +169,7 @@ function ThreadTime({ iso }: { iso: string }) {
   );
 }
 
-function ListBar({ unreadOnly, setUnreadOnly }: { unreadOnly: boolean; setUnreadOnly: (on: boolean) => void }) {
+function ListBar({ filters, setFilters }: FilterProps) {
   const { t } = useSettings();
   const { route, navigate, openMenu } = useApp();
   const { openSettings } = useShell();
@@ -182,9 +195,7 @@ function ListBar({ unreadOnly, setUnreadOnly }: { unreadOnly: boolean; setUnread
           </button>
         )}
       </label>
-      <button type="button" className={`icon-button${unreadOnly ? " active" : ""}`} aria-pressed={unreadOnly} title={t("onlyUnread")} onClick={() => setUnreadOnly(!unreadOnly)}>
-        <Filter size={14} />
-      </button>
+      <FilterButton filters={filters} setFilters={setFilters} />
       <button
         type="button"
         className="icon-button hide-mobile"
@@ -235,9 +246,17 @@ function SelectionBar() {
   );
 }
 
-function Empty() {
+function Empty({ clear }: { clear?: () => void }) {
   const { t } = useSettings();
   const { route } = useApp();
+  if (clear)
+    return (
+      <div className="empty">
+        <Filter size={26} />
+        <strong>{t("emptyFilters")}</strong>
+        <button className="text-button" onClick={clear}>{t("clearFilters")}</button>
+      </div>
+    );
   return (
     <div className="empty">
       {route.name === "search" ? <Search size={26} /> : <Inbox size={28} />}

@@ -9,7 +9,8 @@ import { HttpError, bad, body, rateLimit, str } from "./http.ts";
 import { faceOf } from "./faces.ts";
 import { fetchImage } from "./images.ts";
 import { searchable, type Parts } from "./mime.ts";
-import { downloadPart, ensureFolder, loadBodies, searchServer, wake, type Recipients, type Role } from "./sync.ts";
+import { downloadPart, downloadSource, ensureFolder, fetchHeaders, loadBodies, searchServer, wake, type Recipients, type Role } from "./sync.ts";
+import { technical } from "./technical.ts";
 
 export const threads = new Hono<AppEnv>();
 
@@ -77,7 +78,7 @@ interface Summary {
 
 threads.get("/threads", async (c) => {
   const userId = c.get("user").id;
-  const { view = "inbox", folder, account, unread, cursor, server } = c.req.query();
+  const { view = "inbox", folder, account, unread, cursor, server, starred, files, direct, from, since } = c.req.query();
   const q = str(c.req.query("q"), 300);
   if ((folder && !isId(folder)) || (account && !isId(account))) throw bad();
   const folders = await foldersOf(userId, account);
@@ -104,7 +105,19 @@ threads.get("/threads", async (c) => {
   else if (view === "inbox" || view === "sent" || view === "junk" || view === "trash") ids = pick((f) => f.role === view);
   else throw bad();
 
-  const scope = (m: string) => sql`${sql(m)}.folder_id = ANY(${ids}) AND NOT ${sql(m)}.removed AND ${extra(m)} ${unread === "1" ? sql`AND NOT ${sql(m)}.seen` : sql``}`;
+  const start = since ? new Date(since) : null;
+  if ((start && Number.isNaN(start.getTime())) || (from && !["known", "news", "nonews"].includes(from))) throw bad();
+  // Each one narrows the others (src/lib/filters.ts).
+  const filters = (m: string) => sql`
+    ${unread === "1" ? sql`AND NOT ${sql(m)}.seen` : sql``}
+    ${starred === "1" ? sql`AND ${sql(m)}.flagged` : sql``}
+    ${files === "1" ? sql`AND ${sql(m)}.has_attachments` : sql``}
+    ${start ? sql`AND ${sql(m)}.date >= ${start}` : sql``}
+    ${from === "news" ? sql`AND ${sql(m)}.unsubscribe <> ''` : from === "nonews" ? sql`AND ${sql(m)}.unsubscribe = ''` : sql``}
+    ${from === "known" ? sql`AND EXISTS (SELECT 1 FROM contacts k WHERE k.user_id = ${userId} AND k.address = ${sql(m)}.from_address AND k.sent > 0)` : sql``}
+    ${direct === "1" ? sql`AND EXISTS (SELECT 1 FROM accounts o, jsonb_array_elements(coalesce(${sql(m)}.recipients->'to', '[]')) r WHERE o.id = ${sql(m)}.account_id AND lower(r->>'address') = lower(o.email))` : sql``}`;
+
+  const scope = (m: string) => sql`${sql(m)}.folder_id = ANY(${ids}) AND NOT ${sql(m)}.removed AND ${extra(m)} ${filters(m)}`;
   const [at, atId] = (cursor ?? "").split("_");
   const after = cursor && isId(atId) && !Number.isNaN(Number(at)) ? sql`AND (m.date, m.id) < (${new Date(Number(at))}, ${atId})` : sql``;
   const hidden = folders.filter((f) => HIDDEN.includes(f.role!)).map((f) => f.id);
@@ -225,6 +238,37 @@ threads.get("/messages/:id/parts/:part", async (c) => {
     "Content-Disposition": `${picture ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(a.name).replace(/['()*]/g, (x) => `%${x.charCodeAt(0).toString(16)}`)}`,
     "Cache-Control": "private, max-age=86400",
   });
+});
+
+const unavailable = (e: unknown) => {
+  throw new HttpError(503, (e as Error).message);
+};
+
+/** Its journey, the checks on its sender and its raw headers: read from the mail server each time, not kept. */
+threads.get("/messages/:id/technical", async (c) => {
+  rateLimit(c, "technical", 120, 60_000);
+  const m = await getMessage(c.req.param("id"), c.get("user").id);
+  const found = await fetchHeaders(m).catch(unavailable);
+  const headers = found.headers?.toString("utf8").trim() ?? "";
+  return c.json({
+    ...technical(headers),
+    messageId: m.messageId,
+    folder: found.path,
+    uid: String(found.uid),
+    internalDate: found.internalDate ? new Date(found.internalDate) : null,
+    size: found.size ?? 0,
+    flags: [...(found.flags ?? [])],
+    labels: [...(found.labels ?? [])],
+    headers: headers.slice(0, 500_000),
+  });
+});
+
+/** The original message, as a .eml file. */
+threads.get("/messages/:id/source", async (c) => {
+  rateLimit(c, "source", 60, 60_000);
+  const m = await getMessage(c.req.param("id"), c.get("user").id);
+  const data = await downloadSource(m).catch(unavailable);
+  return c.body(new Uint8Array(data), 200, { "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="message.eml"', "Cache-Control": "no-store" });
 });
 
 /** A picture the sender hosts, once the user wants to see them. */

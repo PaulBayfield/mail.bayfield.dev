@@ -12,6 +12,7 @@ import { listPath, useThreads } from "./lib/threads";
 import { DesktopGate, Splash, WindowControls } from "./components/desktop";
 import { AddAccountDialog, Welcome } from "./components/AddAccount";
 import { Composer, type ComposerStart } from "./components/Composer";
+import { NO_FILTERS, type Filters } from "./lib/filters";
 import { ContextMenu, Tooltips, type MenuEntry, type MenuState } from "./components/menus";
 import { useSearch } from "./components/search";
 import { MailSidebar, useFolderName } from "./components/Sidebar";
@@ -55,9 +56,9 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
   const server = useApi<ServerInfo>("/app/server").data;
   const mailboxReq = useApi<Mailbox>("/app/mailbox", true);
   const mailbox = mailboxReq.data;
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [serverSearch, setServerSearch] = useState(false);
-  const list = useThreads(listPath(route, unreadOnly, serverSearch), open);
+  const list = useThreads(listPath(route, filters, serverSearch), open);
   const folder = route.name === "folder" ? mailbox?.accounts.flatMap((a) => a.folders).find((x) => x.id === route.id) : undefined;
   const hidden = route.name === "junk" || route.name === "trash" || folder?.role === "junk" || folder?.role === "trash";
   const threadPath = (id: string) => `/app/threads/${id}${hidden ? "?hidden=1" : ""}`;
@@ -143,7 +144,9 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
     }
     if (!options.quiet) setSelected(new Set());
     try {
-      const from = route.name === "folder" ? route.id : undefined;
+      // Moving what was sent: from Sent, not the answers it got.
+      const sent = action === "move" && route.name === "sent" ? account(targets[0].accountId)?.folders.find((f) => f.role === "sent")?.id : undefined;
+      const from = route.name === "folder" ? route.id : sent;
       const { undo } = await api<{ undo: Undo }>("/app/threads/actions", { body: { action, threads: [...ids], from, to: options.to } });
       reloadMailbox();
       if (open && ids.has(open) && !leaves) threadReq.reload();
@@ -295,8 +298,8 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
         conversationError={threadReq.error}
         drafts={draftsReq.data}
         draftsLoading={draftsReq.loading}
-        unreadOnly={unreadOnly}
-        setUnreadOnly={setUnreadOnly}
+        filters={filters}
+        setFilters={setFilters}
         serverSearch={serverSearch}
         setServerSearch={setServerSearch}
         undo={() => undoLast.current?.()}
@@ -354,8 +357,8 @@ function Frame({
   conversationError,
   drafts,
   draftsLoading,
-  unreadOnly,
-  setUnreadOnly,
+  filters,
+  setFilters,
   serverSearch,
   setServerSearch,
   undo,
@@ -368,8 +371,8 @@ function Frame({
   conversationError: string | null;
   drafts: DraftRow[] | undefined;
   draftsLoading: boolean;
-  unreadOnly: boolean;
-  setUnreadOnly: (on: boolean) => void;
+  filters: Filters;
+  setFilters: (f: Filters) => void;
   serverSearch: boolean;
   setServerSearch: (on: boolean) => void;
   undo: () => void;
@@ -502,7 +505,7 @@ function Frame({
         <Welcome />
       ) : (
         <div className={`columns pane-${settings.pane} lines-${settings.lines} spacing-${settings.spacing}${settings.snippets ? "" : " no-snippets"}${settings.avatars ? "" : " no-avatars"}`} style={{ "--list-w": `${settings.listWidth}px`, "--list-h": `${settings.listHeight}px` } as React.CSSProperties}>
-          {route.name === "drafts" ? <DraftList drafts={drafts} loading={draftsLoading} /> : <ThreadList unreadOnly={unreadOnly} setUnreadOnly={setUnreadOnly} serverSearch={serverSearch} setServerSearch={setServerSearch} />}
+          {route.name === "drafts" ? <DraftList drafts={drafts} loading={draftsLoading} /> : <ThreadList filters={filters} setFilters={setFilters} serverSearch={serverSearch} setServerSearch={setServerSearch} />}
           {settings.pane === "bottom" ? (
             <ListResize key="h" vertical size={settings.listHeight} onChange={(listHeight) => update({ listHeight })} />
           ) : (

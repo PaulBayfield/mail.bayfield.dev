@@ -3,12 +3,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Thread } from "./api";
+import { addFilters, type Filters } from "./filters";
 import type { Route } from "./router";
 
 /** Fired when the server says something changed (see live.ts). */
 export const REFRESH_EVENT = "mail:refresh";
 
-export function listPath(route: Route, unread: boolean, server: boolean): string | null {
+export function listPath(route: Route, filters: Filters, server: boolean): string | null {
   const q = new URLSearchParams();
   if (route.name === "drafts") return null;
   if (route.name === "folder") q.set("folder", route.id);
@@ -20,7 +21,7 @@ export function listPath(route: Route, unread: boolean, server: boolean): string
     q.set("view", route.name);
     if (route.account) q.set("account", route.account);
   }
-  if (unread) q.set("unread", "1");
+  addFilters(q, filters);
   return `/app/threads?${q}`;
 }
 
@@ -59,9 +60,9 @@ export function useThreads(path: string | null, keep: string | null) {
         next = { threads: [...next.threads, ...following.threads], next: following.next };
       }
       if (mine !== seq.current) return;
-      // "Unread only": the conversation being read stays until another one is opened.
+      // "Unread" or "starred" only: the conversation being read stays until another one is opened.
       const { keep, page } = live.current;
-      const open = p.includes("unread=1") && keep && !next.threads.some((t) => t.threadId === keep) ? page?.threads.find((t) => t.threadId === keep) : undefined;
+      const open = /unread=1|starred=1/.test(p) && keep && !next.threads.some((t) => t.threadId === keep) ? page?.threads.find((t) => t.threadId === keep) : undefined;
       if (open) next = { ...next, threads: [...next.threads, open].sort((a, b) => b.date.localeCompare(a.date)) };
       show(p, next);
       setError(null);

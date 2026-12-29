@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 // --- Menus ---
 
 export type MenuEntry =
-  | { label: string; icon?: ReactNode; shortcut?: string; danger?: boolean; disabled?: boolean; onClick: () => void }
+  | { label: string; icon?: ReactNode; shortcut?: string; danger?: boolean; disabled?: boolean; checked?: boolean; /** The menu stays open. */ stay?: boolean; onClick: () => void }
   | { header: string }
   | "separator";
 
@@ -22,7 +22,8 @@ export interface MenuState {
 
 const MARGIN = 8;
 
-export function ContextMenu({ menu, onClose }: { menu: MenuState; onClose: () => void }) {
+/** `stay`: its entries change while it's open, and so may what's behind it. */
+export function ContextMenu({ menu, onClose, stay = false }: { menu: MenuState; onClose: () => void; stay?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
@@ -36,7 +37,7 @@ export function ContextMenu({ menu, onClose }: { menu: MenuState; onClose: () =>
       top: Math.max(MARGIN, menu.y + h > window.innerHeight - MARGIN ? Math.min(menu.y - h, window.innerHeight - h - MARGIN) : menu.y),
     });
     el.querySelector<HTMLButtonElement>(".menu-item:not(:disabled)")?.focus({ preventScroll: true });
-  }, [menu]);
+  }, [menu.x, menu.y, stay || menu.entries]);
 
   useEffect(() => {
     const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && onClose();
@@ -55,7 +56,7 @@ export function ContextMenu({ menu, onClose }: { menu: MenuState; onClose: () =>
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", close);
     window.addEventListener("blur", close);
-    document.addEventListener("scroll", close, true);
+    if (!stay) document.addEventListener("scroll", close, true);
     return () => {
       document.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("keydown", onKey, true);
@@ -63,7 +64,7 @@ export function ContextMenu({ menu, onClose }: { menu: MenuState; onClose: () =>
       window.removeEventListener("blur", close);
       document.removeEventListener("scroll", close, true);
     };
-  }, [onClose]);
+  }, [onClose, stay]);
 
   return createPortal(
     <div
@@ -83,11 +84,12 @@ export function ContextMenu({ menu, onClose }: { menu: MenuState; onClose: () =>
         ) : (
           <button
             key={i}
-            role="menuitem"
+            role={e.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+            aria-checked={e.checked}
             className={`menu-item${e.danger ? " danger" : ""}`}
             disabled={e.disabled}
             onClick={() => {
-              onClose();
+              if (!e.stay) onClose();
               e.onClick();
             }}
           >
@@ -186,7 +188,7 @@ export function Tooltips() {
     document.addEventListener("mouseover", over);
     document.addEventListener("mouseout", out);
     // Anything the user does dismisses it.
-    const events = ["mousedown", "keydown", "wheel", "blur", "contextmenu"] as const;
+    const events = ["dragstart", "mousedown", "keydown", "wheel", "blur", "contextmenu"] as const;
     for (const type of events) window.addEventListener(type, hide, true);
     return () => {
       clearTimeout(timer);
