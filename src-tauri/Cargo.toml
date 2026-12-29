@@ -1,6 +1,6 @@
 [package]
 name = "mail"
-version = "0.1.0"
+version = "0.2.0"
 description = "Every mailbox in one place"
 authors = ["bayfield"]
 license = "AGPL-3.0"
