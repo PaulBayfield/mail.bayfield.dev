@@ -1,11 +1,12 @@
 // The side panel: who takes part in the open conversation, and every file in it.
 
-import { Avatar, PanelRight, Search, useShell } from "@paulbayfield/ui";
+import { PanelRight, Search, useShell } from "@paulbayfield/ui";
 import { accountName, isPicture, partUrl, type Conversation } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useSettings } from "../lib/settings";
 import { isTauri } from "../lib/desktop";
 import { person } from "./appMenus";
+import { Face } from "./Face";
 import { FileCard } from "./common";
 import { WindowControls } from "./desktop";
 
@@ -37,7 +38,7 @@ export function ThreadPanel({ conversation: c }: { conversation: Conversation | 
                 const mine = app.isMe(address);
                 return (
                   <div key={address} className="person" {...person({ name, address })}>
-                    <Avatar name={name || address} size={26} />
+                    <Face name={name} address={address} size={26} />
                     <button className="person-main" disabled={mine} onClick={() => app.compose({ kind: "new", accountId: c.accountId, to: [{ name, address }] })}>
                       <span>{name || address}{mine && <span className="muted"> ({t("you")})</span>}</span>
                       {name && <span className="muted small">{address}</span>}

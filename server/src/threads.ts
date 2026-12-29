@@ -6,6 +6,7 @@ import type { AppEnv } from "./auth.ts";
 import { sql } from "./db.ts";
 import { publish } from "./events.ts";
 import { HttpError, bad, body, rateLimit, str } from "./http.ts";
+import { faceOf } from "./faces.ts";
 import { fetchImage } from "./images.ts";
 import { searchable, type Parts } from "./mime.ts";
 import { downloadPart, ensureFolder, loadBodies, searchServer, wake, type Recipients, type Role } from "./sync.ts";
@@ -231,6 +232,17 @@ threads.get("/image", async (c) => {
   rateLimit(c, "images", 1500, 10 * 60_000);
   const { type, data } = await fetchImage(str(c.req.query("u"), 4000));
   return c.body(new Uint8Array(data), 200, { "Content-Type": type, "Cache-Control": "private, max-age=604800" });
+});
+
+/** Someone's picture. Looking one up can take a while: then it's there the next time. */
+threads.get("/face", async (c) => {
+  rateLimit(c, "faces", 3000, 10 * 60_000);
+  const address = str(c.req.query("a"), 320).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+$/.test(address)) throw bad();
+  const face = await Promise.race([faceOf(address), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
+  if (!face) return c.body(null, 204, { "Cache-Control": "no-store" });
+  if (!face.data) return c.body(null, 204, { "Cache-Control": "private, max-age=86400" });
+  return c.body(new Uint8Array(face.data), 200, { "Content-Type": face.type, "Cache-Control": "private, max-age=604800" });
 });
 
 threads.put("/senders/images", async (c) => {

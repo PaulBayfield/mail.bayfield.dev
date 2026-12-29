@@ -11,8 +11,14 @@ import { serverUrl } from "@paulbayfield/ui";
 const FORBID_TAGS = ["form", "input", "button", "textarea", "select", "option", "video", "audio", "source", "picture", "svg", "math", "base", "meta", "link", "title", "dialog"];
 const FORBID_ATTR = ["srcset", "ping", "autofocus", "popover", "popovertarget", "contenteditable", "tabindex"];
 
+/**
+ * DOMPurify checks ALLOWED_URI_REGEXP against every attribute, not only addresses: without this list,
+ * align="center" or width="600" would go too, and the layout of most newsletters with them.
+ */
+export const LAYOUT_ATTR = ["align", "valign", "width", "height", "bgcolor", "color", "face", "size", "border", "cellpadding", "cellspacing", "colspan", "rowspan", "span", "nowrap", "hspace", "vspace", "rules", "frame", "dir", "lang", "start", "type", "clear", "noshade", "scope", "coords", "shape"];
+
 function clean(html: string): HTMLElement {
-  return DOMPurify.sanitize(html, { WHOLE_DOCUMENT: true, RETURN_DOM: true, FORBID_TAGS, FORBID_ATTR, ALLOWED_URI_REGEXP: /^(?:https?|mailto|tel|cid|data):/i }) as HTMLElement;
+  return DOMPurify.sanitize(html, { WHOLE_DOCUMENT: true, RETURN_DOM: true, FORBID_TAGS, FORBID_ATTR, ADD_URI_SAFE_ATTR: LAYOUT_ATTR, ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|cid|data):|\/\/)/i }) as HTMLElement;
 }
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -24,16 +30,47 @@ export function textToHtml(text: string) {
 
 const QUOTES = ".gmail_quote_container, .gmail_quote, blockquote[type=cite], .moz-cite-prefix, .yahoo_quoted, .protonmail_quote, #appendonsend, #divRplyFwdMsg, #mail-editor-reference-message-container";
 
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+/** A picture's size as the mail gives it, in pixels. */
+function sizeOf(img: Element, side: "width" | "height"): number | null {
+  const inline = new RegExp(`(?:^|[;\\s])${side}\\s*:\\s*([\\d.]+)px`, "i").exec(img.getAttribute("style") ?? "")?.[1];
+  const value = inline ?? /^\s*([\d.]+)(px)?\s*$/i.exec(img.getAttribute(side) ?? "")?.[1];
+  return value === undefined ? null : Number(value);
+}
+
+/** Keeps the place of a picture that isn't shown, so the rest stays where it should be. */
+function holdPlace(img: Element, tracker: boolean) {
+  const width = sizeOf(img, "width");
+  const height = sizeOf(img, "height");
+  const alt = img.getAttribute("alt")?.trim() ?? "";
+  // An icon with only one side given is taken as square; a big picture's height can't be guessed.
+  const side = width ?? height;
+  const icon = side !== null && side <= 64;
+  if (!tracker && !(width && height) && !icon) {
+    img.removeAttribute("src");
+    if (!alt) img.remove();
+    return;
+  }
+  img.setAttribute("src", BLANK);
+  img.setAttribute("alt", "");
+  if (tracker) return;
+  if (!width) img.setAttribute("width", String(side));
+  if (!height) img.setAttribute("height", String(side));
+  if (alt) img.setAttribute("title", alt);
+  img.classList.add("mail-blocked");
+}
+
 export interface Rendered {
   srcdoc: string;
   /** Pictures left out because they're on the internet. */
   blocked: boolean;
   hasQuote: boolean;
-  /** Has its own colours: shown on white, whatever the theme. */
+  /** Shown on white: it has its own colours and the theme is dark, or it was asked for. */
   paper: boolean;
 }
 
-export function renderMail(m: Message, images: boolean, theme: Record<"text" | "muted" | "link" | "border", string> & { dark: boolean }): Rendered {
+export function renderMail(m: Message, images: boolean, theme: Record<"text" | "muted" | "link" | "border", string> & { dark: boolean; white: boolean }): Rendered {
   const html = m.bodyHtml.trim();
   const root = clean(html || quoteText(m.bodyText));
   const body = root.querySelector("body") ?? root;
@@ -64,13 +101,11 @@ export function renderMail(m: Message, images: boolean, theme: Record<"text" | "
 
   for (const img of root.querySelectorAll("img")) {
     // Invisible pictures only serve to tell the sender the mail was opened.
-    const tiny = [img.getAttribute("width"), img.getAttribute("height")].some((v) => v !== null && /^[01](px)?$/.test(v.trim()));
+    const sides = [sizeOf(img, "width"), sizeOf(img, "height")].filter((v) => v !== null);
+    const tiny = sides.length > 0 && sides.every((v) => v <= 1);
     const src = tiny ? null : picture(img.getAttribute("src") ?? "");
     if (src) img.setAttribute("src", src);
-    else {
-      img.removeAttribute("src");
-      if (tiny || !img.getAttribute("alt")) img.remove();
-    }
+    else holdPlace(img, tiny);
   }
   for (const el of root.querySelectorAll("[background]")) {
     const to = picture(el.getAttribute("background")!);
@@ -103,24 +138,29 @@ export function renderMail(m: Message, images: boolean, theme: Record<"text" | "
     }
   }
 
-  const paper = !!html && /bgcolor|background|<style|[^-]color\s*:|<font[^>]+color/i.test(html);
+  // Its own colours are made for a light page: fine on any light theme, on white in a dark one.
+  const own = !!html && /bgcolor|background|<style|[^-]color\s*:|<font[^>]+color/i.test(html);
+  const paper = theme.white || (own && theme.dark);
+  const light = paper || own;
+  const filled = body.hasAttribute("bgcolor") || /background/i.test(body.getAttribute("style") ?? "");
   const styles = [...root.querySelectorAll("head style")].map((s) => s.outerHTML).join("");
   const origin = serverUrl();
   const policy = `default-src 'none'; style-src 'unsafe-inline'; img-src data: ${origin}/api/app/messages/${images ? ` ${origin}/api/app/image` : ""}`;
   const attributes = ["style", "bgcolor", "class", "id", "dir"].flatMap((a) => (body.hasAttribute(a) ? [`${a}="${escapeHtml(body.getAttribute(a)!)}"`] : [])).join(" ");
-  const colors = paper ? { text: "#222222", muted: "#777777", link: "#1a73e8", border: "#dddddd" } : theme;
+  const colors = light ? { text: "#222222", muted: "#777777", link: "#1a73e8", border: "#dddddd" } : theme;
   const srcdoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}">
 <style>
-html{color-scheme:${paper || !theme.dark ? "light" : "dark"};background:transparent}
-body{margin:0;padding:${paper ? "16px" : "1px 0"};font:14px/1.6 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;color:${colors.text};overflow-wrap:anywhere;overflow-x:auto;overflow-y:hidden}
+html{color-scheme:${light || !theme.dark ? "light" : "dark"};background:transparent}
+body{margin:0;padding:${paper || filled ? "16px" : "1px 0"};font:14px/1.6 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;color:${colors.text};overflow-wrap:break-word;overflow-x:auto;overflow-y:hidden}
 img{max-width:100%}
+.mail-blocked{background:rgba(128,128,128,.14);border-radius:4px}
 .mail-own>:first-child{margin-top:0}.mail-own>:last-child{margin-bottom:0}
 a{color:${colors.link}}
 pre{white-space:pre-wrap;font-size:13px}
 blockquote{margin:8px 0;padding-left:12px;border-left:2px solid ${colors.border};color:${colors.muted}}
 .mail-plain{white-space:pre-wrap}
 </style>${styles}
-<style>html,body{height:auto!important;min-height:0!important}body:not(.show-quote) .mail-quote{display:none!important}</style></head><body ${attributes || (paper ? "" : 'class="mail-own"')}>${body.innerHTML}</body></html>`;
+<style>html,body{height:auto!important;min-height:0!important}body:not(.show-quote) .mail-quote{display:none!important}</style></head><body ${attributes || (own ? "" : 'class="mail-own"')}>${body.innerHTML}</body></html>`;
   return { srcdoc, blocked, hasQuote, paper };
 }
 

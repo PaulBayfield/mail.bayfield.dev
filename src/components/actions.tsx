@@ -86,10 +86,15 @@ export function useAct() {
   return { buttons, menu, openMove, role };
 }
 
+/** Who a conversation is with. */
+export function mainPeople(thread: Thread, isMe: (a: string) => boolean, sent: boolean) {
+  const list = sent ? thread.to : thread.people.filter((p) => !isMe(p.address));
+  return list.length ? list : thread.to.length ? thread.to : thread.people;
+}
+
 /** "Ada, Tom +2", without the user unless they're alone. */
 export function peopleLine(thread: Thread, isMe: (a: string) => boolean, t: T, sent: boolean): string {
-  const list = sent ? thread.to : thread.people.filter((p) => !isMe(p.address));
-  const shown = list.length ? list : thread.to.length ? thread.to : thread.people;
+  const shown = mainPeople(thread, isMe, sent);
   const short = shown.length > 1;
   const names = shown.slice(0, 3).map((p) => (isMe(p.address) ? t("me") : short ? firstName(p.name || p.address) : p.name || p.address));
   return names.join(", ") + (shown.length > 3 ? ` +${shown.length - 3}` : "") || t("noRecipient");

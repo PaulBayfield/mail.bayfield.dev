@@ -288,7 +288,7 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
             <button type="button" className="quote-toggle" title={t(showQuote ? "hideQuote" : "showQuote")} aria-expanded={showQuote} onClick={() => setShowQuote(!showQuote)}>
               <MoreHorizontal size={14} />
             </button>
-            {showQuote && <iframe className="mail-frame quote-frame" title={t("showQuote")} sandbox="" srcDoc={quoteDoc(content.quoteHtml)} />}
+            {showQuote && <iframe className="mail-frame quote-frame" aria-label={t("showQuote")} sandbox="" srcDoc={quoteDoc(content.quoteHtml)} />}
           </>
         )}
         {(files.some((x) => !x.cid) || uploads.length > 0) && (

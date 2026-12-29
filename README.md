@@ -186,6 +186,8 @@ aren't code-signed (SmartScreen may ask to confirm), and there's no automatic up
   their SHA-256 is stored. Writes must come from the app's own origin.
 - A message is cleaned (DOMPurify) and shown in a sandboxed frame without scripts, under a policy that
   only allows the pictures you agreed to.
+- Sender pictures come from Gravatar (which gets a hash of the address) or the company's website, are
+  looked up by the server and kept; never for spam. Settings → Layout turns them off.
 - Pictures are fetched by the server, from public addresses only: a mail can't reach your network.
 
 

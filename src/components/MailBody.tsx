@@ -26,9 +26,9 @@ export function MailBody({ message: m, frame, onMenu }: { message: Message; fram
   const mail = useMemo(() => {
     const css = getComputedStyle(document.documentElement);
     const v = (name: string) => css.getPropertyValue(name).trim();
-    return renderMail(m, images, { text: v("--text"), muted: v("--text-muted"), link: v("--primary"), border: v("--border-strong"), dark });
+    return renderMail(m, images, { text: v("--text"), muted: v("--text-muted"), link: v("--primary"), border: v("--border-strong"), dark, white: settings.whiteMail });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [m.id, m.bodyHtml, m.bodyText, m.attachments.length, images, settings.theme, settings.customTheme, dark]);
+  }, [m.id, m.bodyHtml, m.bodyText, m.attachments.length, images, settings.theme, settings.customTheme, settings.whiteMail, dark]);
 
   const observer = useRef<ResizeObserver>(undefined);
   const latest = useRef({ compose, openMenu, linkMenu, textMenu, onMenu });
@@ -41,10 +41,25 @@ export function MailBody({ message: m, frame, onMenu }: { message: Message; fram
       const bar = doc.body.scrollWidth > doc.body.clientWidth ? 14 : 0;
       setHeight(Math.ceil(doc.body.getBoundingClientRect().height) + bar);
     };
+    // Wider than there's room for (a newsletter on a phone): made smaller, down to half its size.
+    const fit = () => {
+      doc.body.style.zoom = "";
+      const [need, room] = [doc.body.scrollWidth, doc.body.clientWidth];
+      if (need > room + 1) doc.body.style.zoom = String(Math.max(0.5, room / need));
+      measure();
+    };
+    let width = 0;
     observer.current?.disconnect();
-    observer.current = new ResizeObserver(measure);
+    observer.current = new ResizeObserver(() => {
+      const now = ref.current?.clientWidth ?? 0;
+      if (now === width) return measure();
+      width = now;
+      fit();
+    });
     observer.current.observe(doc.body);
-    measure();
+    observer.current.observe(ref.current!);
+    doc.addEventListener("load", fit, true);
+    fit();
     doc.addEventListener("click", (e) => {
       const a = (e.target as Element).closest?.("a[href], area[href]");
       if (!a) return;
@@ -123,7 +138,7 @@ export function MailBody({ message: m, frame, onMenu }: { message: Message; fram
       <iframe
         ref={ref}
         className={`mail-frame${mail.paper ? " paper" : ""}`}
-        title={m.subject || t("body")}
+        aria-label={m.subject || t("body")}
         sandbox="allow-same-origin allow-modals"
         srcDoc={mail.srcdoc}
         style={{ height }}

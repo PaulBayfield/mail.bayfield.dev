@@ -69,6 +69,12 @@ export function LayoutPage() {
       <Row label={t("showAvatars")}>
         <Switch checked={settings.avatars} onChange={(avatars) => update({ avatars })} />
       </Row>
+      <Row label={t("showFaces")} hint={t("showFacesHint")}>
+        <Switch checked={settings.faces} onChange={(faces) => update({ faces })} />
+      </Row>
+      <Row label={t("whiteMail")} hint={t("whiteMailHint")}>
+        <Switch checked={settings.whiteMail} onChange={(whiteMail) => update({ whiteMail })} />
+      </Row>
       <Row label={t("groupDates")} hint={t("groupDatesHint")}>
         <Switch checked={settings.groupDates} onChange={(groupDates) => update({ groupDates })} />
       </Row>

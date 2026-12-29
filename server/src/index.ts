@@ -95,6 +95,7 @@ if (indexHtml) {
 setInterval(
   () => {
     void sql`DELETE FROM sessions WHERE expires_at < now()`.catch(() => {});
+    void sql`DELETE FROM faces WHERE fetched_at < now() - interval '60 days'`.catch(() => {});
     void sql`DELETE FROM oidc_states WHERE expires_at < now()`.catch(() => {});
     void sql`DELETE FROM connect_states WHERE expires_at < now()`.catch(() => {});
   },

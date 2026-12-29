@@ -2,7 +2,7 @@
 // folded; the last one and the unread ones are open.
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Avatar, ChevronDown, ChevronUp, Copy, Mail, MoreHorizontal, Printer, Search, Spinner, Star, useShell, useToast } from "@paulbayfield/ui";
+import { ArrowLeft, ChevronDown, ChevronUp, Copy, Mail, MoreHorizontal, Printer, Search, Spinner, Star, useShell, useToast } from "@paulbayfield/ui";
 import { accountName, isPicture, partUrl, type Address, type Conversation, type Message } from "../lib/api";
 import { useApp } from "../lib/app";
 import { openExternal } from "../lib/desktop";
@@ -11,6 +11,7 @@ import { parseMailto } from "../lib/compose";
 import { useSettings } from "../lib/settings";
 import { firstName, useAct } from "./actions";
 import { person } from "./appMenus";
+import { Face } from "./Face";
 import { FileCard } from "./common";
 import { FolderInput, Forward, Reply, ReplyAll } from "./icons";
 import { MailBody } from "./MailBody";
@@ -194,7 +195,7 @@ function Card({ message: m, open, toggle }: { message: Message; open: boolean; t
     >
       <header className="card-head" onClick={(e) => !(e.target as Element).closest("button, a, .card-details") && toggle()}>
         <span className="card-avatar" {...person({ name: m.fromName, address: m.fromAddress })}>
-          <Avatar name={m.fromName || m.fromAddress} size={34} />
+          <Face name={m.fromName} address={m.fromAddress} size={34} />
         </span>
         <div className="card-who">
           <span className="card-name" {...person({ name: m.fromName, address: m.fromAddress })}>

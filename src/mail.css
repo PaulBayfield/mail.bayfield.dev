@@ -81,10 +81,10 @@
 .thread-check { position: absolute; inset: 4px; border-radius: 5px; border: 1.5px solid var(--text-faint); opacity: 0; display: grid; place-items: center; }
 .thread-check.on { opacity: 1; background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .selecting .thread-check { opacity: 1; }
-.selecting .thread-avatar .avatar { visibility: hidden; }
+.selecting .thread-avatar .face { visibility: hidden; }
 @media (hover: hover) {
   .thread-avatar:hover .thread-check { opacity: 1; }
-  .thread-avatar:hover .avatar { visibility: hidden; }
+  .thread-avatar:hover .face { visibility: hidden; }
 }
 .thread-people { display: flex; gap: 6px; min-width: 0; text-align: left; font-size: inherit; color: inherit; cursor: default; }
 .thread-people > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -138,7 +138,7 @@
 .no-snippets .thread-snippet { display: none !important; }
 .no-snippets.lines-three .thread { height: var(--row-2); }
 /* The avatar's place still selects, on hover. */
-.no-avatars .thread-avatar .avatar, .no-avatars .thread .draft-icon { display: none; }
+.no-avatars .thread-avatar .face, .no-avatars .thread .draft-icon { display: none; }
 .list-heading { position: sticky; top: -6px; z-index: 1; margin: 0; padding: 12px 10px 5px 18px; background: var(--bg); font-size: 11.5px; font-weight: 600; color: var(--text-muted); }
 .list-heading:first-child { padding-top: 6px; }
 
@@ -484,3 +484,11 @@
 }
 
 .signin-card .text-field { width: 100%; }
+
+/* ----- Senders' pictures ----- */
+
+.face { position: relative; display: block; flex: none; }
+.face .avatar { margin: 0; }
+.face img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #fff; opacity: 0; }
+/* Visibility, not only opacity: hidden with the row's avatar when selecting. */
+.face img.shown { opacity: 1; }

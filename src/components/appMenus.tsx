@@ -4,12 +4,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Avatar, Clipboard, ClipboardPaste, Compose, Copy, ExternalLink, PanelRight, Pencil, Refresh, Scissors, Search, Settings as SettingsIcon, useShell, useToast } from "@paulbayfield/ui";
+import { Clipboard, ClipboardPaste, Compose, Copy, ExternalLink, PanelRight, Pencil, Refresh, Scissors, Search, Settings as SettingsIcon, useShell, useToast } from "@paulbayfield/ui";
 import type { Address } from "../lib/api";
 import { useApp } from "../lib/app";
 import { openExternal } from "../lib/desktop";
 import { parseMailto } from "../lib/compose";
 import { useSettings } from "../lib/settings";
+import { Face } from "./Face";
 import { cleanEntries, type MenuEntry } from "./menus";
 import { useViewMenu } from "./ViewOptions";
 
@@ -201,7 +202,7 @@ function PersonCard() {
   return createPortal(
     <div ref={card} className="person-card" style={pos ?? { visibility: "hidden" }}>
       <div className="person-card-head">
-        <Avatar name={who.name || who.address} size={38} />
+        <Face name={who.name} address={who.address} size={38} />
         <span>
           <b>{who.name || who.address}</b>
           {who.name && <span className="muted small">{who.address}</span>}

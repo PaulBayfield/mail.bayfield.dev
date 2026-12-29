@@ -4,12 +4,13 @@
 import DOMPurify from "dompurify";
 import type { Account } from "./api";
 import { mediaUrl } from "./api";
-import { cleanInput, escapeHtml } from "./mailHtml";
+import { LAYOUT_ATTR, cleanInput, escapeHtml } from "./mailHtml";
 
 const RICH: Parameters<typeof DOMPurify.sanitize>[1] = {
   ALLOWED_TAGS: ["p", "div", "br", "span", "b", "strong", "i", "em", "u", "s", "small", "sup", "sub", "font", "center", "a", "ul", "ol", "li", "blockquote", "pre", "code", "h1", "h2", "h3", "h4", "table", "tbody", "thead", "tfoot", "tr", "td", "th", "hr", "img"],
   ALLOWED_ATTR: ["href", "src", "alt", "title", "style", "class", "width", "height", "align", "valign", "bgcolor", "color", "face", "size", "border", "cellpadding", "cellspacing", "colspan", "rowspan"],
   ALLOW_DATA_ATTR: false,
+  ADD_URI_SAFE_ATTR: LAYOUT_ATTR,
   ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|tel:|data:image\/(?:png|jpe?g|gif|webp);)/i,
 };
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html").body;

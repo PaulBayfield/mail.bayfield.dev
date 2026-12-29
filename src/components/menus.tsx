@@ -167,7 +167,7 @@ export function Tooltips() {
       const wasShowing = current !== null || Date.now() - hiddenAt < WARM;
       current = el;
       setTip(null);
-      const show = () => el.isConnected && current === el && setTip({ text, rect: el.getBoundingClientRect() });
+      const show = () => el.matches(":hover") && current === el && setTip({ text, rect: el.getBoundingClientRect() });
       if (wasShowing) show();
       else timer = setTimeout(show, DELAY);
     };

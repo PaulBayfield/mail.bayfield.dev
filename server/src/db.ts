@@ -204,6 +204,14 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX draft_files_draft ON draft_files(draft_id);
   `,
+  /* 2: senders' pictures (faces.ts); no data: none was found */ `
+  CREATE TABLE faces (
+    key text PRIMARY KEY,
+    type text NOT NULL,
+    data bytea,
+    fetched_at timestamptz NOT NULL DEFAULT now()
+  );
+  `,
 ];
 
 export async function migrate() {

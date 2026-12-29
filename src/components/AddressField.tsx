@@ -1,9 +1,10 @@
 // Recipients: typed or picked from the people already written to, each shown as a chip.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Avatar, X } from "@paulbayfield/ui";
+import { X } from "@paulbayfield/ui";
 import { api, type Address } from "../lib/api";
 import { isEmail, parseAddresses } from "../lib/compose";
+import { Face } from "./Face";
 import { person } from "./appMenus";
 
 export function AddressField({ label, value, onChange, autoFocus, children }: { label: string; value: Address[]; onChange: (list: Address[]) => void; autoFocus?: boolean; children?: ReactNode }) {
@@ -94,7 +95,7 @@ export function AddressField({ label, value, onChange, autoFocus, children }: { 
                   add([a]);
                 }}
               >
-                <Avatar name={a.name || a.address} size={24} />
+                <Face name={a.name} address={a.address} size={24} />
                 <span>{a.name || a.address}</span>
                 {a.name && <span className="muted">{a.address}</span>}
               </button>

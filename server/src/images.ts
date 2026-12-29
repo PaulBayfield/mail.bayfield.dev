@@ -32,12 +32,12 @@ const publicLookup: LookupFunction = (hostname, options, callback) => {
   });
 };
 
-function request(url: URL): Promise<IncomingMessage> {
+function request(url: URL, timeout: number): Promise<IncomingMessage> {
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if ((url.protocol !== "https:" && url.protocol !== "http:") || (isIP(host) && !isPublic(host))) throw bad("This picture can't be loaded");
   return new Promise((resolve, reject) => {
     const get = url.protocol === "https:" ? httpsGet : httpGet;
-    get(url, { lookup: publicLookup, timeout: 15_000, headers: { "User-Agent": "Mozilla/5.0 (compatible; MailImageProxy)", Accept: "image/*" } }, resolve)
+    get(url, { lookup: publicLookup, timeout, headers: { "User-Agent": "Mozilla/5.0 (compatible; MailImageProxy)", Accept: "image/*,text/html;q=0.5" } }, resolve)
       .on("timeout", function (this: ClientRequest) {
         this.destroy(new Error("Timed out"));
       })
@@ -45,33 +45,42 @@ function request(url: URL): Promise<IncomingMessage> {
   });
 }
 
-export async function fetchImage(address: string): Promise<{ type: string; data: Buffer }> {
+/** Something small from the internet, of an expected type, never from this server's own network. */
+export async function download(address: string, types: RegExp, max: number, timeout = 15_000): Promise<{ type: string; data: Buffer; url: string }> {
   try {
     let url = new URL(address);
     for (let hops = 0; hops < 5; hops++) {
-      const res = await request(url);
-      if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        res.destroy();
-        url = new URL(res.headers.location, url);
-        continue;
+      const res = await request(url, timeout);
+      // However slowly it comes.
+      const late = setTimeout(() => res.destroy(new Error("Timed out")), timeout * 2);
+      try {
+        if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.destroy();
+          url = new URL(res.headers.location, url);
+          continue;
+        }
+        const type = (res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+        if (res.statusCode !== 200 || !types.test(type)) {
+          res.destroy();
+          break;
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        for await (const chunk of res as AsyncIterable<Buffer>) {
+          size += chunk.length;
+          if (size > max) break;
+          chunks.push(chunk);
+        }
+        if (size > max) break;
+        return { type, data: Buffer.concat(chunks), url: url.href };
+      } finally {
+        clearTimeout(late);
       }
-      const type = (res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
-      if (res.statusCode !== 200 || !TYPES.test(type)) {
-        res.destroy();
-        break;
-      }
-      const chunks: Buffer[] = [];
-      let size = 0;
-      for await (const chunk of res as AsyncIterable<Buffer>) {
-        size += chunk.length;
-        if (size > MAX_BYTES) break;
-        chunks.push(chunk);
-      }
-      if (size > MAX_BYTES) break;
-      return { type, data: Buffer.concat(chunks) };
     }
   } catch (e) {
     if (e instanceof HttpError) throw e;
   }
   throw new HttpError(404, "This picture can't be loaded");
 }
+
+export const fetchImage = (address: string, max = MAX_BYTES, timeout?: number) => download(address, TYPES, max, timeout);

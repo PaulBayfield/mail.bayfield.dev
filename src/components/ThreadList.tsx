@@ -2,13 +2,14 @@
 // avatar, or press X, to select several.
 
 import { Fragment, useEffect, useRef, type MouseEvent } from "react";
-import { Avatar, Check, Columns, FileText, Filter, Paperclip, Pencil, Search, Spinner, Star, Trash, X, useShell } from "@paulbayfield/ui";
+import { Check, Columns, FileText, Filter, Paperclip, Pencil, Search, Spinner, Star, Trash, X, useShell } from "@paulbayfield/ui";
 import type { DraftRow, Thread } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useSettings } from "../lib/settings";
-import { peopleLine, useAct } from "./actions";
+import { mainPeople, peopleLine, useAct } from "./actions";
 import { FolderInput, Inbox } from "./icons";
 import { htmlText } from "./common";
+import { Face } from "./Face";
 import { useViewMenu } from "./ViewOptions";
 
 export function ThreadList({ unreadOnly, setUnreadOnly, serverSearch, setServerSearch }: { unreadOnly: boolean; setUnreadOnly: (on: boolean) => void; serverSearch: boolean; setServerSearch: (on: boolean) => void }) {
@@ -87,7 +88,7 @@ export function ThreadList({ unreadOnly, setUnreadOnly, serverSearch, setServerS
                   toggle(th, e.shiftKey);
                 }}
               >
-                {isSelected ? <span className="thread-check on"><Check size={13} /></span> : <><Avatar name={people} size={26} /><span className="thread-check" /></>}
+                {isSelected ? <span className="thread-check on"><Check size={13} /></span> : <><Face name={people} address={mainPeople(th, app.isMe, sentView)[0]?.address} size={26} /><span className="thread-check" /></>}
               </button>
               <button className="thread-people" aria-current={open === th.threadId || undefined}>
                 <span>{people}</span>

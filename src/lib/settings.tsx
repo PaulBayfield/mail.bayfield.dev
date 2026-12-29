@@ -17,6 +17,10 @@ export interface Settings extends BaseSettings {
   /** The beginning of the text, after the subject. */
   snippets: boolean;
   avatars: boolean;
+  /** Senders' pictures, rather than only their initial. */
+  faces: boolean;
+  /** Every message on white, instead of only those that need it. */
+  whiteMail: boolean;
   /** Today, Yesterday, Last week… between the conversations. */
   groupDates: boolean;
   /** Seconds a sent message waits, for Undo. */
@@ -71,7 +75,7 @@ function mailFormats(lang: Lang, shared: Formats) {
 
 const store = createSettings<Settings, StringKey, ReturnType<typeof mailFormats>>({
   app: "mail",
-  defaults: { panel: false, listWidth: 460, listHeight: 320, pane: "right", lines: "auto", spacing: "normal", snippets: true, avatars: true, groupDates: true, undoSend: 10, images: false, notifications: false, advance: true, openAccounts: [], closeToTray: true },
+  defaults: { panel: false, listWidth: 460, listHeight: 320, pane: "right", lines: "auto", spacing: "normal", snippets: true, avatars: true, faces: true, whiteMail: false, groupDates: true, undoSend: 10, images: false, notifications: false, advance: true, openAccounts: [], closeToTray: true },
   strings,
   formats: mailFormats,
 });
