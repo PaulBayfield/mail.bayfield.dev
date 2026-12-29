@@ -125,6 +125,9 @@ interface Tip {
   rect: DOMRect;
 }
 
+/** Shows one for something the page can't see into (a link in a mail's frame); null hides it. */
+export const showTip = (tip: Tip | null) => window.dispatchEvent(new CustomEvent("mail:tip", { detail: tip }));
+
 /** Takes the native tooltip off an element (keeping it as its label) and returns its text. */
 function claim(el: Element): string {
   const title = el.getAttribute("title");
@@ -172,6 +175,14 @@ export function Tooltips() {
       // Left the window.
       if (!e.relatedTarget) hide();
     };
+    const asked = (e: Event) => {
+      const next = (e as CustomEvent<Tip | null>).detail;
+      clearTimeout(timer);
+      current = null;
+      setTip(null);
+      if (next) timer = setTimeout(() => setTip(next), DELAY);
+    };
+    window.addEventListener("mail:tip", asked);
     document.addEventListener("mouseover", over);
     document.addEventListener("mouseout", out);
     // Anything the user does dismisses it.
@@ -179,6 +190,7 @@ export function Tooltips() {
     for (const type of events) window.addEventListener(type, hide, true);
     return () => {
       clearTimeout(timer);
+      window.removeEventListener("mail:tip", asked);
       document.removeEventListener("mouseover", over);
       document.removeEventListener("mouseout", out);
       for (const type of events) window.removeEventListener(type, hide, true);

@@ -14,8 +14,10 @@ import { api } from "./api.ts";
 import { authRoutes, sameOrigin } from "./auth.ts";
 import { HttpError } from "./http.ts";
 import { startOutbox } from "./outbox.ts";
+import { preferPostQuantum } from "./quantum.ts";
 import { startSync, stopSync } from "./sync.ts";
 
+preferPostQuantum();
 await migrate();
 
 const indexPath = resolve(DIST_DIR, "index.html");

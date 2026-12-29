@@ -34,6 +34,9 @@ export interface AppContextValue {
   setSelected: (s: Set<string>) => void;
   /** Archives, moves, marks… these conversations, with Undo. */
   act: (action: Action, threads: Pick<Thread, "threadId" | "accountId">[], options?: { to?: string; quiet?: boolean }) => void;
+  /** Marks a whole folder as read, with Undo. */
+  readFolder: (id: string) => void;
+  discardDraft: (id: string) => void;
   compose: (request: ComposeRequest) => void;
   addAccount: (email?: string) => void;
   openMenu: (x: number, y: number, entries: MenuEntry[]) => void;

@@ -20,6 +20,7 @@ import { DraftList, ThreadList } from "./components/ThreadList";
 import { ThreadPanel } from "./components/ThreadPanel";
 import { ThreadView } from "./components/ThreadView";
 import { useAct } from "./components/actions";
+import { AppMenus } from "./components/appMenus";
 
 export default function App() {
   return (
@@ -68,6 +69,7 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [composer, setComposer] = useState<{ key: number; start: ComposerStart } | null>(null);
   const [adding, setAdding] = useState<{ email?: string } | null>(null);
+  const [discarding, setDiscarding] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Target[] | null>(null);
   const [outbox, setOutbox] = useState<string | null>(null);
   const undoLast = useRef<(() => void) | null>(null);
@@ -86,6 +88,42 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
   }, [place]);
 
   // --- Acting on conversations: on screen at once, then on the server ---
+
+  /** Says what was done, with a way back. */
+  const done = (message: string, undo: Undo) => {
+    if (!undo.length) return toast(message);
+    const back = async () => {
+      undoLast.current = null;
+      try {
+        await api("/app/threads/undo", { body: { undo } });
+        toast(t("undone"));
+      } catch (e) {
+        toast((e as Error).message, "error");
+      }
+      refreshAll();
+    };
+    undoLast.current = () => void back();
+    toast(message, "info", { label: t("undo"), run: () => void back() });
+  };
+  const readFolder = async (id: string) => {
+    try {
+      const { count, undo } = await api<{ count: number; undo: Undo }>(`/app/folders/${id}/read`, { method: "POST" });
+      refreshAll();
+      done(count ? t("done_read", { n: count }) : t("nothingUnread"), undo);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  };
+  const discardDraft = async (id: string) => {
+    try {
+      await api(`/app/drafts/${id}`, { method: "DELETE" });
+      toast(t("discarded"));
+      setDiscarding(null);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+    refreshAll();
+  };
 
   const run = async (action: Action, targets: Target[], options: { to?: string; quiet?: boolean } = {}) => {
     const ids = new Set(targets.map((x) => x.threadId));
@@ -110,20 +148,7 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
       reloadMailbox();
       if (open && ids.has(open) && !leaves) threadReq.reload();
       if (options.quiet) return;
-      const back = async () => {
-        undoLast.current = null;
-        try {
-          await api("/app/threads/undo", { body: { undo } });
-          toast(t("undone"));
-        } catch (e) {
-          toast((e as Error).message, "error");
-        }
-        refreshAll();
-      };
-      const message = t(`done_${action}`, { n: ids.size });
-      if (!undo.length) return toast(message);
-      undoLast.current = () => void back();
-      toast(message, "info", { label: t("undo"), run: () => void back() });
+      done(t(`done_${action}`, { n: ids.size }), undo);
     } catch (e) {
       toast((e as Error).message, "error");
       refreshAll();
@@ -232,6 +257,8 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
     selected,
     setSelected,
     act,
+    readFolder: (id) => void readFolder(id),
+    discardDraft: setDiscarding,
     compose,
     addAccount: (email) => setAdding({ email }),
     openMenu,
@@ -302,6 +329,7 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
         </div>
       )}
       {adding && <AddAccountDialog email={adding.email} onClose={() => setAdding(null)} />}
+      {discarding && <ConfirmDialog title={t("discard")} text={t("discardText")} action={t("discard")} onClose={() => setDiscarding(null)} onConfirm={() => discardDraft(discarding)} />}
       {deleting && (
         <ConfirmDialog
           title={t("deleteForever")}
@@ -469,12 +497,17 @@ function Frame({
         ) : undefined
       }
     >
+      <AppMenus refresh={sync} />
       {none ? (
         <Welcome />
       ) : (
-        <div className="columns" style={{ "--list-w": `${settings.listWidth}px` } as React.CSSProperties}>
+        <div className={`columns pane-${settings.pane} lines-${settings.lines} spacing-${settings.spacing}${settings.snippets ? "" : " no-snippets"}${settings.avatars ? "" : " no-avatars"}`} style={{ "--list-w": `${settings.listWidth}px`, "--list-h": `${settings.listHeight}px` } as React.CSSProperties}>
           {route.name === "drafts" ? <DraftList drafts={drafts} loading={draftsLoading} /> : <ThreadList unreadOnly={unreadOnly} setUnreadOnly={setUnreadOnly} serverSearch={serverSearch} setServerSearch={setServerSearch} />}
-          <ListResize width={settings.listWidth} onChange={(listWidth) => update({ listWidth })} />
+          {settings.pane === "bottom" ? (
+            <ListResize key="h" vertical size={settings.listHeight} onChange={(listHeight) => update({ listHeight })} />
+          ) : (
+            <ListResize key="w" size={settings.listWidth} onChange={(listWidth) => update({ listWidth })} />
+          )}
           <ThreadView conversation={conversation} loading={!!open && conversationLoading} error={open ? conversationError : null} />
         </div>
       )}
@@ -494,23 +527,26 @@ function AccountProblem({ app, email }: { app: AppContextValue; email: string })
 }
 
 /** Drag the line between the list and the reading pane; double-click to reset. */
-function ListResize({ width, onChange }: { width: number; onChange: (w: number) => void }) {
+function ListResize({ size, vertical = false, onChange }: { size: number; vertical?: boolean; onChange: (size: number) => void }) {
+  const variable = vertical ? "--list-h" : "--list-w";
   return (
     <div
       className="list-resize"
       role="separator"
-      aria-orientation="vertical"
-      onDoubleClick={() => onChange(460)}
+      aria-orientation={vertical ? "horizontal" : "vertical"}
+      onDoubleClick={() => onChange(vertical ? 320 : 460)}
       onPointerDown={(e) => {
         const el = e.currentTarget;
-        const from = e.clientX;
+        const at = (p: { clientX: number; clientY: number }) => (vertical ? p.clientY : p.clientX);
+        const from = at(e);
         const columns = el.parentElement!;
-        const clamp = (x: number) => Math.round(Math.min(Math.max(width + x - from, 300), Math.max(300, columns.clientWidth - 360)));
+        const [min, room] = vertical ? [130, columns.clientHeight - 160] : [300, columns.clientWidth - 360];
+        const clamp = (x: number) => Math.round(Math.min(Math.max(size + x - from, min), Math.max(min, room)));
         el.setPointerCapture(e.pointerId);
-        const move = (m: PointerEvent) => columns.style.setProperty("--list-w", `${clamp(m.clientX)}px`);
+        const move = (m: PointerEvent) => columns.style.setProperty(variable, `${clamp(at(m))}px`);
         const up = (u: PointerEvent) => {
           el.removeEventListener("pointermove", move);
-          if (Math.abs(u.clientX - from) > 2) onChange(clamp(u.clientX));
+          if (Math.abs(at(u) - from) > 2) onChange(clamp(at(u)));
         };
         el.addEventListener("pointermove", move);
         el.addEventListener("pointerup", up, { once: true });

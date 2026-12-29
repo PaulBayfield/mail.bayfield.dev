@@ -23,8 +23,8 @@ const folder = new Map<string, string>();
 const account = new Map<string, { id: string; email: string }>();
 for (const [i, a] of ACCOUNTS.entries()) {
   const [{ id }] = await sql<{ id: string }[]>`
-    INSERT INTO accounts (user_id, provider, email, name, label, color, position, status, synced_at, signature)
-    VALUES (${user}, 'demo', ${a.email}, 'Alex Martin', ${a.label}, ${a.color}, ${i}, 'ok', now(), ${"Alex Martin"}) RETURNING id`;
+    INSERT INTO accounts (user_id, provider, email, name, label, color, position, status, synced_at, signature, encryption)
+    VALUES (${user}, 'demo', ${a.email}, 'Alex Martin', ${a.label}, ${a.color}, ${i}, 'ok', now(), ${"Alex Martin"}, ${a.key === "uni" ? "TLS 1.3, P-384" : "TLS 1.3, X25519MLKEM768"}) RETURNING id`;
   account.set(a.key, { id, email: a.email });
   for (const [path, name, role] of [...ROLES, ...a.folders.map((f) => [f, f, null] as const)]) {
     const [f] = await sql<{ id: string }[]>`INSERT INTO folders (account_id, path, name, role) VALUES (${id}, ${path}, ${name}, ${role}) RETURNING id`;

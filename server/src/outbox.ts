@@ -2,6 +2,7 @@
 
 import MailComposer from "nodemailer/lib/mail-composer";
 import { credentials, getAccount, reason, smtpTransport } from "./accounts.ts";
+import { sha256 } from "./crypto.ts";
 import { sql } from "./db.ts";
 import { publish } from "./events.ts";
 import { htmlToText } from "./mime.ts";
@@ -45,13 +46,27 @@ export async function startOutbox() {
   }, TICK_MS);
 }
 
+/**
+ * The pictures of signatures are written in the HTML itself (data:), which Gmail and Outlook don't
+ * show: attached instead, once each.
+ */
+export function attachPictures(source: string) {
+  const pictures = new Map<string, { filename: string; contentType: string; content: Buffer; cid: string }>();
+  const html = source.replace(/(<img\b[^>]*?\ssrc=)(["'])data:(image\/(png|jpe?g|gif|webp));base64,([^"']+)\2/gi, (_, before: string, quote: string, type: string, ext: string, data: string) => {
+    const key = sha256(data).slice(0, 24);
+    if (!pictures.has(key)) pictures.set(key, { filename: `image${pictures.size + 1}.${ext.toLowerCase()}`, contentType: type.toLowerCase(), content: Buffer.from(data, "base64"), cid: `${key}@mail` });
+    return `${before}${quote}cid:${key}@mail${quote}`;
+  });
+  return { html, pictures: [...pictures.values()] };
+}
+
 async function send(draft: Draft) {
   try {
     const account = await getAccount(draft.accountId);
     if (!account) throw new Error("This account was removed");
     if (account.provider === "demo") throw new Error("This is a demo account: it can't send");
     const files = await sql<{ name: string; type: string; cid: string; data: Buffer }[]>`SELECT name, type, cid, data FROM draft_files WHERE draft_id = ${draft.id} ORDER BY id`;
-    const html = draft.bodyHtml + draft.quoteHtml;
+    const { html, pictures } = attachPictures(draft.bodyHtml + draft.quoteHtml);
     const people = (list: Recipients["to"] | undefined) => (list ?? []).map((a) => ({ name: a.name, address: a.address }));
     const { to, cc, bcc } = draft.recipients;
     const message = new MailComposer({
@@ -64,7 +79,10 @@ async function send(draft: Draft) {
       text: htmlToText(html),
       inReplyTo: draft.inReplyTo || undefined,
       references: draft.refs.length ? draft.refs : undefined,
-      attachments: files.map((f) => ({ filename: f.name, contentType: f.type, content: f.data, ...(f.cid ? { cid: f.cid, contentDisposition: "inline" as const } : {}) })),
+      attachments: [
+        ...files.map((f) => ({ filename: f.name, contentType: f.type, content: f.data, ...(f.cid ? { cid: f.cid, contentDisposition: "inline" as const } : {}) })),
+        ...pictures.map((p) => ({ ...p, contentDisposition: "inline" as const })),
+      ],
       // Everything comes from the database: a path or an address in there is only text.
       disableFileAccess: true,
       disableUrlAccess: true,

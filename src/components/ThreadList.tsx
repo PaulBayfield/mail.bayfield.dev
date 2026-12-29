@@ -1,20 +1,21 @@
 // The conversation list: one line each (two when it's narrow), with its account's colour. Click the
 // avatar, or press X, to select several.
 
-import { useEffect, useRef, type MouseEvent } from "react";
-import { Avatar, Check, FileText, Filter, Paperclip, Search, Spinner, Star, X } from "@paulbayfield/ui";
+import { Fragment, useEffect, useRef, type MouseEvent } from "react";
+import { Avatar, Check, Columns, FileText, Filter, Paperclip, Pencil, Search, Spinner, Star, Trash, X, useShell } from "@paulbayfield/ui";
 import type { DraftRow, Thread } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useSettings } from "../lib/settings";
 import { peopleLine, useAct } from "./actions";
 import { FolderInput, Inbox } from "./icons";
 import { htmlText } from "./common";
+import { useViewMenu } from "./ViewOptions";
 
 export function ThreadList({ unreadOnly, setUnreadOnly, serverSearch, setServerSearch }: { unreadOnly: boolean; setUnreadOnly: (on: boolean) => void; serverSearch: boolean; setServerSearch: (on: boolean) => void }) {
-  const { t } = useSettings();
+  const { t, f, settings } = useSettings();
   const app = useApp();
   const { list, route, open, selected, setSelected, account } = app;
-  const { menu } = useAct();
+  const { menu, buttons } = useAct();
   const last = useRef<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const threads = list.threads ?? [];
@@ -57,17 +58,21 @@ export function ThreadList({ unreadOnly, setUnreadOnly, serverSearch, setServerS
     <section className={`list${selected.size ? " selecting" : ""}`} aria-label={t("conversations")}>
       {selected.size ? <SelectionBar /> : <ListBar unreadOnly={unreadOnly} setUnreadOnly={setUnreadOnly} />}
       <div className="list-scroll" ref={box}>
-        {threads.map((th) => {
+        {threads.map((th, i) => {
+          const group = settings.groupDates ? f.dateGroup(th.date) : "";
+          const heading = group && (i === 0 || group !== f.dateGroup(threads[i - 1].date));
           const a = account(th.accountId);
           const people = peopleLine(th, app.isMe, t, sentView);
           const isSelected = selected.has(th.threadId);
           return (
+            <Fragment key={th.threadId}>
+            {heading && <h2 className="list-heading">{group}</h2>}
             <div
-              key={th.threadId}
               data-thread={th.threadId}
               className={`thread${th.unread ? " unread" : ""}${open === th.threadId ? " active" : ""}${isSelected ? " selected" : ""}`}
               onClick={(e) => click(e, th)}
               onContextMenu={(e) => {
+                if (e.shiftKey) return;
                 e.preventDefault();
                 const targets = isSelected ? threads.filter((x) => selected.has(x.threadId)) : [th];
                 app.openMenu(e.clientX, e.clientY, menu(targets));
@@ -88,7 +93,7 @@ export function ThreadList({ unreadOnly, setUnreadOnly, serverSearch, setServerS
                 <span>{people}</span>
                 {th.count > 1 && <span className="thread-count">{th.count}</span>}
               </button>
-              <span className="thread-text">
+              <span className="thread-text" onMouseEnter={(e) => tipIfCut(e.currentTarget, bare(th.subject), th.snippet)}>
                 <span className="thread-subject">{bare(th.subject) || t("noSubject")}</span>
                 <span className="thread-snippet">{th.snippet}</span>
               </span>
@@ -98,7 +103,24 @@ export function ThreadList({ unreadOnly, setUnreadOnly, serverSearch, setServerS
                 {many && a && <span className="account-dot" style={{ background: a.color }} title={a.email} />}
               </span>
               <ThreadTime iso={th.date} />
+              <span className="thread-quick">
+                {buttons([th]).filter((b) => b.action !== "junk").map((b) => (
+                  <button
+                    key={b.action}
+                    className={`icon-button small${b.danger ? " danger" : ""}`}
+                    tabIndex={-1}
+                    title={b.label}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      app.act(b.action, [th]);
+                    }}
+                  >
+                    {b.icon}
+                  </button>
+                ))}
+              </span>
             </div>
+            </Fragment>
           );
         })}
         {more && <div ref={end} className="list-end">{loadingMore && <Spinner />}</div>}
@@ -117,6 +139,13 @@ export function ThreadList({ unreadOnly, setUnreadOnly, serverSearch, setServerS
 
 const bare = (subject: string) => subject.replace(/^\s*((re|tr|aw|sv)\s*(\[\d+\])?\s*:\s*)+/i, "");
 
+/** The whole subject and preview, only where the line cuts them. */
+function tipIfCut(el: HTMLElement, subject: string, snippet: string) {
+  const cut = [el, ...el.children].some((x) => x.scrollWidth > x.clientWidth + 1);
+  if (cut) el.dataset.tip = `${subject}\n${snippet}`.trim();
+  else delete el.dataset.tip;
+}
+
 function ThreadTime({ iso }: { iso: string }) {
   const { f } = useSettings();
   return (
@@ -128,7 +157,9 @@ function ThreadTime({ iso }: { iso: string }) {
 
 function ListBar({ unreadOnly, setUnreadOnly }: { unreadOnly: boolean; setUnreadOnly: (on: boolean) => void }) {
   const { t } = useSettings();
-  const { route, navigate } = useApp();
+  const { route, navigate, openMenu } = useApp();
+  const { openSettings } = useShell();
+  const viewMenu = useViewMenu();
   const q = route.name === "search" ? route.q : "";
   return (
     <form
@@ -152,6 +183,17 @@ function ListBar({ unreadOnly, setUnreadOnly }: { unreadOnly: boolean; setUnread
       </label>
       <button type="button" className={`icon-button${unreadOnly ? " active" : ""}`} aria-pressed={unreadOnly} title={t("onlyUnread")} onClick={() => setUnreadOnly(!unreadOnly)}>
         <Filter size={14} />
+      </button>
+      <button
+        type="button"
+        className="icon-button hide-mobile"
+        title={t("view")}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          openMenu(r.right - 210, r.bottom + 4, viewMenu(() => openSettings("layout")));
+        }}
+      >
+        <Columns size={14} />
       </button>
     </form>
   );
@@ -219,7 +261,7 @@ const Skeleton = () => (
 
 export function DraftList({ drafts, loading }: { drafts: DraftRow[] | undefined; loading: boolean }) {
   const { t } = useSettings();
-  const { compose, account } = useApp();
+  const { compose, account, openMenu, discardDraft } = useApp();
   return (
     <section className="list" aria-label={t("drafts")}>
       <div className="list-scroll">
@@ -227,7 +269,19 @@ export function DraftList({ drafts, loading }: { drafts: DraftRow[] | undefined;
           const people = [...(d.recipients.to ?? []), ...(d.recipients.cc ?? [])].map((p) => p.name || p.address).join(", ");
           const a = account(d.accountId);
           return (
-            <div key={d.id} className="thread" onClick={() => compose({ kind: "draft", id: d.id })}>
+            <div
+              key={d.id}
+              className="thread"
+              onClick={() => compose({ kind: "draft", id: d.id })}
+              onContextMenu={(e) => {
+                if (e.shiftKey) return;
+                e.preventDefault();
+                openMenu(e.clientX, e.clientY, [
+                  { label: t("open"), icon: <Pencil />, onClick: () => compose({ kind: "draft", id: d.id }) },
+                  { label: t("discard"), icon: <Trash />, danger: true, onClick: () => discardDraft(d.id) },
+                ]);
+              }}
+            >
               <span className="thread-avatar"><span className="draft-icon"><FileText size={14} /></span></span>
               <button className="thread-people"><span>{people || t("noRecipient")}</span></button>
               <span className="thread-text">

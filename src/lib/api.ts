@@ -33,6 +33,9 @@ export interface Account extends Servers {
   label: string;
   color: string;
   signature: string;
+  signatureReplies: boolean;
+  /** "TLS 1.3, X25519MLKEM768": how its mail server is reached. */
+  encryption: string;
   status: "new" | "ok" | "error" | "auth";
   error: string;
   syncedAt: string | null;

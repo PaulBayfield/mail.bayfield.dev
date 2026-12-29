@@ -5,6 +5,7 @@ import { accountName, isPicture, partUrl, type Conversation } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useSettings } from "../lib/settings";
 import { isTauri } from "../lib/desktop";
+import { person } from "./appMenus";
 import { FileCard } from "./common";
 import { WindowControls } from "./desktop";
 
@@ -35,9 +36,9 @@ export function ThreadPanel({ conversation: c }: { conversation: Conversation | 
               {[...people].map(([address, name]) => {
                 const mine = app.isMe(address);
                 return (
-                  <div key={address} className="person">
+                  <div key={address} className="person" {...person({ name, address })}>
                     <Avatar name={name || address} size={26} />
-                    <button className="person-main" title={mine ? address : t("writeTo", { name: name || address })} disabled={mine} onClick={() => app.compose({ kind: "new", accountId: c.accountId, to: [{ name, address }] })}>
+                    <button className="person-main" disabled={mine} onClick={() => app.compose({ kind: "new", accountId: c.accountId, to: [{ name, address }] })}>
                       <span>{name || address}{mine && <span className="muted"> ({t("you")})</span>}</span>
                       {name && <span className="muted small">{address}</span>}
                     </button>

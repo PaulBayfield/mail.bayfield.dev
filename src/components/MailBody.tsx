@@ -8,10 +8,13 @@ import { openExternal } from "../lib/desktop";
 import { parseMailto } from "../lib/compose";
 import { renderMail } from "../lib/mailHtml";
 import { useSettings } from "../lib/settings";
+import { useMenus } from "./appMenus";
+import { showTip } from "./menus";
 
-export function MailBody({ message: m, frame }: { message: Message; frame?: React.RefObject<HTMLIFrameElement | null> }) {
+export function MailBody({ message: m, frame, onMenu }: { message: Message; frame?: React.RefObject<HTMLIFrameElement | null>; onMenu: (x: number, y: number) => void }) {
   const { t, settings, dark } = useSettings();
-  const { compose } = useApp();
+  const { compose, openMenu } = useApp();
+  const { linkMenu, textMenu } = useMenus();
   const toast = useToast();
   const own = useRef<HTMLIFrameElement>(null);
   const ref = frame ?? own;
@@ -28,8 +31,8 @@ export function MailBody({ message: m, frame }: { message: Message; frame?: Reac
   }, [m.id, m.bodyHtml, m.bodyText, m.attachments.length, images, settings.theme, settings.customTheme, dark]);
 
   const observer = useRef<ResizeObserver>(undefined);
-  const latest = useRef({ compose });
-  latest.current = { compose };
+  const latest = useRef({ compose, openMenu, linkMenu, textMenu, onMenu });
+  latest.current = { compose, openMenu, linkMenu, textMenu, onMenu };
   const onLoad = useCallback(() => {
     const doc = ref.current?.contentDocument;
     if (!doc?.body) return;
@@ -55,6 +58,35 @@ export function MailBody({ message: m, frame }: { message: Message; frame?: Reac
       if (!href || !/^https?:/i.test(href)) return;
       e.preventDefault();
       openExternal(href);
+    });
+    // Where a link really goes, whatever its text says.
+    const linkAt = (e: Event) => (e.target as Element).closest?.("a[href], area[href]") ?? null;
+    let on: Element | null = null;
+    doc.addEventListener("mouseover", (e) => {
+      const a = linkAt(e);
+      if (a === on) return;
+      on = a;
+      const r = a?.getBoundingClientRect();
+      const f = ref.current!.getBoundingClientRect();
+      a?.removeAttribute("title");
+      showTip(a && r ? { text: a.getAttribute("href")!.replace(/^mailto:/i, ""), rect: new DOMRect(f.x + r.x, f.y + r.y, r.width, r.height) } : null);
+    });
+    doc.addEventListener("mouseleave", () => {
+      on = null;
+      showTip(null);
+    });
+    doc.addEventListener("contextmenu", (e) => {
+      if (e.shiftKey) return;
+      e.preventDefault();
+      showTip(null);
+      const f = ref.current!.getBoundingClientRect();
+      const [x, y] = [f.x + e.clientX, f.y + e.clientY];
+      const href = linkAt(e)?.getAttribute("href");
+      const text = doc.getSelection()?.toString().trim();
+      const now = latest.current;
+      if (text) now.openMenu(x, y, now.textMenu(text));
+      else if (href && /^(https?|mailto):/i.test(href)) now.openMenu(x, y, now.linkMenu(href));
+      else now.onMenu(x, y);
     });
     // The app's keys keep working once the text has been clicked.
     doc.addEventListener("keydown", (e) => {

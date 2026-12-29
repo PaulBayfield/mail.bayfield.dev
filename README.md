@@ -46,8 +46,12 @@ This is a personal project built for my own use, not a polished product: expect 
 - **Conversations**: messages and your answers together, older ones folded, quotes hidden.
 - **Instant**: the server keeps a copy of the mail. Archiving, starring or deleting shows at once and
   reaches the mail server right after; `Z` undoes it. New mail arrives by itself (IMAP IDLE).
-- **Writing**: drafts saved as you type, recipients suggested from your own mail, a signature per
-  account, attachments by drag and drop, and a few seconds to take back a message after sending it.
+- **Writing**: drafts saved as you type, recipients suggested from your own mail, an HTML signature per
+  account (with pictures, or your own HTML), attachments by drag and drop, and a few seconds to take back a message after sending it.
+- **Your layout**: reading pane on the right, below or hidden; one, two or three lines per
+  conversation; three spacings; previews, initials and date groups on or off.
+- **Right-click** anything for its menu (`Shift` + right-click for the browser's), hover a conversation
+  for quick actions, a person for their card, a link in a mail for where it really goes.
 - **Search** in everything downloaded (`from:`, `to:`, `subject:`, `has:attachment`, `is:unread`,
   `is:starred`), and on the mail servers themselves for what isn't.
 - **Private**: pictures from the internet stay hidden until you ask, and are then fetched by your
@@ -148,7 +152,7 @@ npm run dev                      # web on :1510, proxying /api
 | Provider | How |
 |---|---|
 | Gmail, Google Workspace | An [app password](https://myaccount.google.com/apppasswords), or "Sign in with Google" with your own OAuth client (scope `https://mail.google.com/`, redirect URI `${PUBLIC_URL}/api/app/connect/google/callback`). While its consent screen is in "Testing", Google ends each connection after 7 days |
-| Outlook, Hotmail, Microsoft 365 | "Sign in with Microsoft", with your own app registration (redirect URI `${PUBLIC_URL}/api/app/connect/microsoft/callback`). Microsoft no longer accepts passwords |
+| Outlook, Hotmail, Microsoft 365 | "Sign in with Microsoft", with your own app registration (redirect URI `${PUBLIC_URL}/api/app/connect/microsoft/callback`). Microsoft no longer accepts passwords. Work and school accounts use the same button, but their administrator may have to approve the app, and to allow IMAP and authenticated SMTP |
 | iCloud, Yahoo, Fastmail… | An app password; the servers are filled in |
 | Anything else | Password; the servers are looked up, and can be typed |
 
@@ -173,6 +177,11 @@ aren't code-signed (SmartScreen may ask to confirm), and there's no automatic up
 - Single sign-on only (Authentik, or any OIDC provider): no passwords for the app itself.
 - Mail passwords and OAuth tokens are encrypted in the database (AES-256-GCM, `SECRET_KEY`) and never
   sent to the browser. The mail itself is stored as is: protect the database and its backups.
+- **Post-quantum key exchange**: connections to mail servers, to sign-in providers, and from the
+  desktop app offer X25519MLKEM768 first (ML-KEM-768 with X25519), then classical curves. The other end
+  chooses: Google has it, Microsoft doesn't yet. Settings → Accounts shows what each mailbox got.
+  Signatures stay classical (public authorities don't issue ML-DSA certificates). For browsers, it's
+  your reverse proxy that has to offer it (nginx with OpenSSL 3.5: `ssl_ecdh_curve X25519MLKEM768:X25519`).
 - Sessions are random tokens in an `HttpOnly`, `SameSite=Lax` cookie (`__Host-` over HTTPS); only
   their SHA-256 is stored. Writes must come from the app's own origin.
 - A message is cleaned (DOMPurify) and shown in a sandboxed frame without scripts, under a policy that

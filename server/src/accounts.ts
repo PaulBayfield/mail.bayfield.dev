@@ -15,7 +15,12 @@ export interface Account extends Servers {
   name: string;
   label: string;
   color: string;
+  /** HTML (or plain text, from before). Only the app shows it, and cleans it when it does. */
   signature: string;
+  /** Also under answers and forwards. */
+  signatureReplies: boolean;
+  /** How the last connection was protected: see quantum.ts. */
+  encryption: string;
   position: number;
   username: string;
   secret: string;

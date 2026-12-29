@@ -13,6 +13,7 @@ import { BODY_DAYS, SYNC_MINUTES } from "./config.ts";
 import { credentials, getAccount, imapClient, reason, type Account } from "./accounts.ts";
 import { sha256 } from "./crypto.ts";
 import { sql } from "./db.ts";
+import { describe } from "./quantum.ts";
 import { publish } from "./events.ts";
 import { decodeText, decodeTransfer, htmlToText, makeSnippet, readStructure, searchable, type Parts } from "./mime.ts";
 import { SignInExpired } from "./providers.ts";
@@ -136,8 +137,11 @@ class Worker {
     client.on("expunge", inboxEvent);
     client.on("flags", inboxEvent);
     await client.connect();
+    const encryption = describe((client as unknown as { socket: unknown }).socket);
+    if (encryption !== account.encryption) await sql`UPDATE accounts SET encryption = ${encryption} WHERE id = ${this.accountId}`;
 
     let lastFull = 0;
+    let rechecked = "";
     while (!this.stopped) {
       if (!client.usable) throw new Error("The connection was closed");
       const wants = this.wants;
@@ -159,7 +163,17 @@ class Worker {
       if (this.wants.size) continue;
       const inbox = folders.find((f) => f.role === "inbox");
       if (inbox) {
-        await client.mailboxOpen(inbox.path);
+        const opened = await client.mailboxOpen(inbox.path);
+        // What changed since this pass looked is part of the opened state, and never announced.
+        const [seen] = await sql<Folder[]>`SELECT * FROM folders WHERE id = ${inbox.id}`;
+        const state = `${opened.uidNext}/${opened.exists}`;
+        const missed = !!seen && state !== `${seen.uidNext}/${seen.serverTotal}`;
+        // Once per state: a server could count differently in the two answers.
+        if (this.wants.size || (missed && state !== rechecked)) {
+          if (missed) rechecked = state;
+          this.wants.add("inbox");
+          continue;
+        }
         // Right away: by itself the library waits 15 seconds. The next command ends it.
         void client.idle().catch(() => {});
       }

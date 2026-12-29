@@ -1,11 +1,12 @@
 // Mail's settings: the shared pages from @paulbayfield/ui with Mail's rows in them, and Accounts.
 // And Mail's own shortcuts, listed with the shared ones.
 
-import { AboutPage, AppWindow, Info, Keyboard, Mail, PreferencesPage, ProfilePage, Row, SecurityPage, Select, Shield, ShortcutsPage, Sliders, Switch, UserIcon, useToast, type AppShortcut, type SettingsGroup } from "@paulbayfield/ui";
+import { AboutPage, AppWindow, Columns, Info, Keyboard, Mail, PreferencesPage, ProfilePage, Row, SecurityPage, Select, Shield, ShortcutsPage, Sliders, Switch, UserIcon, useToast, type AppShortcut, type SettingsGroup } from "@paulbayfield/ui";
 import type { AppContextValue } from "../../lib/app";
 import { isTauri } from "../../lib/desktop";
 import { askNotifications } from "../../lib/live";
 import { useSettings } from "../../lib/settings";
+import { LayoutPage } from "../ViewOptions";
 import { AccountsPage } from "./AccountsPage";
 import { DesktopPage } from "./DesktopPage";
 
@@ -54,6 +55,7 @@ export function useSettingsPages(app: AppContextValue, shortcuts: AppShortcut[])
             </PreferencesPage>
           ),
         },
+        { id: "layout", label: t("layout"), icon: <Columns />, render: () => <LayoutPage /> },
         { id: "accounts", label: t("accounts"), icon: <Mail />, render: () => <AccountsPage app={app} /> },
         { id: "security", label: t("security"), icon: <Shield />, render: () => <SecurityPage provider={provider} /> },
         ...(isTauri ? [{ id: "desktop", label: t("desktop"), icon: <AppWindow />, render: () => <DesktopPage /> }] : []),

@@ -6,6 +6,7 @@ import { ChevronDown, ConfirmDialog, PageHeader, Plus, Row, useToast } from "@pa
 import { COLORS, accountName, api, type Account } from "../../lib/api";
 import type { AppContextValue } from "../../lib/app";
 import { useSettings } from "../../lib/settings";
+import { SignatureEditor } from "./SignatureEditor";
 
 export function AccountsPage({ app }: { app: AppContextValue }) {
   const { t } = useSettings();
@@ -35,9 +36,10 @@ function AccountRow({ app, account: a, open, toggle }: { app: AppContextValue; a
   const toast = useToast();
   const [removing, setRemoving] = useState(false);
   const broken = a.status === "auth" || a.status === "error";
-  const save = async (patch: Partial<Account>) => {
+  const accounts = app.mailbox?.accounts ?? [];
+  const save = async (patch: Partial<Account>, id = a.id) => {
     try {
-      await api(`/app/accounts/${a.id}`, { method: "PATCH", body: patch });
+      await api(`/app/accounts/${id}`, { method: "PATCH", body: patch });
       app.reloadMailbox();
     } catch (e) {
       toast((e as Error).message, "error");
@@ -76,8 +78,28 @@ function AccountRow({ app, account: a, open, toggle }: { app: AppContextValue; a
               ))}
             </span>
           </Row>
+          {a.encryption && (
+            <Row label={t("encryption")} hint={t(a.encryption.includes("MLKEM") ? "encryptionQuantum" : "encryptionClassic")}>
+              <span className="muted small">{a.encryption}</span>
+            </Row>
+          )}
           <Row label={t("signature")} hint={t("signatureHint")} stack>
-            <textarea className="text-field signature-field" rows={3} defaultValue={a.signature} maxLength={5000} onBlur={(e) => e.target.value !== a.signature && void save({ signature: e.target.value })} />
+            <SignatureEditor
+              signature={a.signature}
+              inReplies={a.signatureReplies}
+              onSave={async (patch) => {
+                await save(patch);
+                if (patch.signature !== undefined) toast(t("saved"));
+              }}
+              onSaveAll={
+                accounts.length > 1
+                  ? async (signature) => {
+                      await Promise.all(accounts.map((x) => save({ signature }, x.id)));
+                      toast(t("saved"));
+                    }
+                  : undefined
+              }
+            />
           </Row>
           <button className="text-button danger" onClick={() => setRemoving(true)}>
             {t("removeAccount")}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar, X } from "@paulbayfield/ui";
 import { api, type Address } from "../lib/api";
 import { isEmail, parseAddresses } from "../lib/compose";
+import { person } from "./appMenus";
 
 export function AddressField({ label, value, onChange, autoFocus, children }: { label: string; value: Address[]; onChange: (list: Address[]) => void; autoFocus?: boolean; children?: ReactNode }) {
   const [text, setText] = useState("");
@@ -39,7 +40,7 @@ export function AddressField({ label, value, onChange, autoFocus, children }: { 
       <span className="field-label">{label}</span>
       <div className="chips">
         {value.map((a, i) => (
-          <span key={a.address} className={`chip${isEmail(a.address) ? "" : " wrong"}`} title={a.address}>
+          <span key={a.address} className={`chip${isEmail(a.address) ? "" : " wrong"}`} {...person(a)}>
             {a.name || a.address}
             <button type="button" aria-label={`× ${a.address}`} onClick={() => onChange(value.filter((_, j) => j !== i))}>
               <X size={11} />

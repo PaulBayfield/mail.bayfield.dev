@@ -118,9 +118,16 @@ test("flags changed elsewhere come back", options, async () => {
   await until("unread again", async () => (await threads()).find((x) => x.threadId === thread)?.unread);
 });
 
+test("a whole folder is marked as read", options, async () => {
+  const box = (await call("/app/mailbox")) as { accounts: { folders: { id: string; role: string }[] }[] };
+  const inbox = box.accounts[0].folders.find((f) => f.role === "inbox")!;
+  await call(`/app/folders/${inbox.id}/read`, {});
+  await until("everything read", async () => (await subjects(alex, "INBOX")).every((m) => m.flags.includes("\\Seen")));
+});
+
 test("a reply is sent once, threaded, filed in Sent, and marks the original", options, async () => {
   const { messages } = await call(`/app/threads/${thread}`);
-  const draft = await call("/app/drafts", { accountId, mode: "reply", sourceId: messages[1].id, subject: "Re: Déjà vu", recipients: { to: [{ name: "Sam", address: "sam@example.test" }], bcc: [{ name: "", address: "hidden@example.test" }] }, bodyHtml: "<div>On my way</div>" });
+  const draft = await call("/app/drafts", { accountId, mode: "reply", sourceId: messages[1].id, subject: "Re: Déjà vu", recipients: { to: [{ name: "Sam", address: "sam@example.test" }], bcc: [{ name: "", address: "hidden@example.test" }] }, bodyHtml: '<div>On my way</div><div class="signature"><b style="color:red">Alex</b><img src="data:image/png;base64,iVBORw0KGgo=" alt="logo"></div>' });
   const form = new FormData();
   form.append("file", new File(["hello"], "héllo.txt", { type: "text/plain" }));
   const up = await fetch(`${base}/api/app/drafts/${draft.id}/files`, { method: "POST", headers: { Cookie: cookie, Origin: base }, body: form });
@@ -135,6 +142,10 @@ test("a reply is sent once, threaded, filed in Sent, and marks the original", op
   assert.equal(got.length, 1);
   assert.match(got[0].headers, /In-Reply-To: <two@example\.test>/i);
   assert.doesNotMatch(got[0].headers, /hidden@example/i, "Bcc isn't told");
+  await sam.mailboxOpen("INBOX");
+  const source = (await sam.fetchOne("1", { source: true })) as { source: Buffer };
+  assert.match(source.source.toString(), /Content-Type: image\/png/i, "the signature's picture is attached");
+  assert.doesNotMatch(source.source.toString(), /data:image/);
   const t = await until("the reply in the conversation", async () => (await threads("view=sent")).find((x) => x.threadId === thread));
   assert.equal(t.count, 3);
   assert.equal((await subjects(alex, "Sent")).length, 1);

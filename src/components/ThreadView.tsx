@@ -10,6 +10,7 @@ import { bareSubject } from "../lib/subject";
 import { parseMailto } from "../lib/compose";
 import { useSettings } from "../lib/settings";
 import { firstName, useAct } from "./actions";
+import { person } from "./appMenus";
 import { FileCard } from "./common";
 import { FolderInput, Forward, Reply, ReplyAll } from "./icons";
 import { MailBody } from "./MailBody";
@@ -17,10 +18,10 @@ import { cleanEntries } from "./menus";
 import { useFolderName } from "./Sidebar";
 
 export function ThreadView({ conversation: c, loading, error }: { conversation: Conversation | undefined; loading: boolean; error: string | null }) {
-  const { t } = useSettings();
+  const { t, settings } = useSettings();
   const app = useApp();
   const { mobile } = useShell();
-  const { buttons, openMove } = useAct();
+  const { buttons, openMove, menu } = useAct();
   const folderName = useFolderName();
   const scroll = useRef<HTMLDivElement>(null);
   const account = c && app.account(c.accountId);
@@ -41,8 +42,16 @@ export function ThreadView({ conversation: c, loading, error }: { conversation: 
 
   return (
     <section className="reader">
-      <div className="reader-bar" role="toolbar">
-        {mobile && (
+      <div
+        className="reader-bar"
+        role="toolbar"
+        onContextMenu={(e) => {
+          if (e.shiftKey) return;
+          e.preventDefault();
+          app.openMenu(e.clientX, e.clientY, menu(target));
+        }}
+      >
+        {(mobile || settings.pane === "off") && (
           <button className="icon-button" title={t("back")} onClick={() => app.openThread(null)}>
             <ArrowLeft />
           </button>
@@ -174,11 +183,21 @@ function Card({ message: m, open, toggle }: { message: Message; open: boolean; t
     );
 
   return (
-    <article className={`card${open ? " open" : ""}${m.seen ? "" : " unread"}`}>
+    <article
+      className={`card${open ? " open" : ""}${m.seen ? "" : " unread"}`}
+      onContextMenu={(e) => {
+        // People, links and selected text have their own (appMenus.tsx).
+        if (e.shiftKey || (e.target as Element).closest("[data-person], a[href]") || getSelection()?.toString().trim()) return;
+        e.preventDefault();
+        more(e.clientX, e.clientY);
+      }}
+    >
       <header className="card-head" onClick={(e) => !(e.target as Element).closest("button, a, .card-details") && toggle()}>
-        <Avatar name={m.fromName || m.fromAddress} size={34} />
+        <span className="card-avatar" {...person({ name: m.fromName, address: m.fromAddress })}>
+          <Avatar name={m.fromName || m.fromAddress} size={34} />
+        </span>
         <div className="card-who">
-          <span className="card-name">
+          <span className="card-name" {...person({ name: m.fromName, address: m.fromAddress })}>
             {name}
             {open && !mine && m.fromName && <span className="card-address">{m.fromAddress}</span>}
           </span>
@@ -229,7 +248,7 @@ function Card({ message: m, open, toggle }: { message: Message; open: boolean; t
               <dd>{f.fullDate(m.date)}</dd>
             </dl>
           )}
-          {m.bodyLoaded && !m.bodyHtml && !m.bodyText ? <p className="muted">{t("emptyMessage")}</p> : m.bodyLoaded && <MailBody message={m} frame={frame} />}
+          {m.bodyLoaded && !m.bodyHtml && !m.bodyText ? <p className="muted">{t("emptyMessage")}</p> : m.bodyLoaded && <MailBody message={m} frame={frame} onMenu={more} />}
           {files.length > 0 && (
             <div className="files">
               {files.map((a) => (
@@ -253,7 +272,7 @@ function People({ label, list }: { label: string; list: Address[] }) {
   return (
     <>
       <dt>{label}</dt>
-      <dd>{list.map((a) => (a.name ? `${a.name} <${a.address}>` : a.address)).join(", ")}</dd>
+      <dd>{list.map((a, i) => <span key={a.address}>{i > 0 && ", "}<span className="someone" {...person(a)}>{a.name ? `${a.name} <${a.address}>` : a.address}</span></span>)}</dd>
     </>
   );
 }

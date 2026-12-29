@@ -335,6 +335,21 @@ threads.post("/threads/actions", async (c) => {
   return c.json({ undo: action === "delete" ? [] : changed.map((r) => ({ id: r.id, folderId: r.folderId, seen: r.seen, flagged: r.flagged })) });
 });
 
+/** Everything unread in a folder, read. */
+threads.post("/folders/:id/read", async (c) => {
+  const userId = c.get("user").id;
+  const id = c.req.param("id");
+  if (!isId(id)) throw bad();
+  const rows = await sql<{ id: string; folderId: string; flagged: boolean; accountId: string }[]>`
+    UPDATE messages m SET seen = true, flags_dirty = true FROM folders f JOIN accounts a ON a.id = f.account_id
+    WHERE m.folder_id = f.id AND f.id = ${id} AND a.user_id = ${userId} AND NOT m.seen AND NOT m.removed
+    RETURNING m.id, m.folder_id, m.flagged, m.account_id`;
+  if (rows.length) wake(rows[0].accountId, "push");
+  publish(userId, { type: "changed" });
+  // Undo takes 5000 at most: past that, there's none rather than half of one.
+  return c.json({ count: rows.length, undo: rows.length > 5000 ? [] : rows.map((r) => ({ id: r.id, folderId: r.folderId, seen: false, flagged: r.flagged })) });
+});
+
 /** Puts messages back as an action found them. */
 threads.post("/threads/undo", async (c) => {
   const userId = c.get("user").id;

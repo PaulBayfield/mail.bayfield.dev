@@ -3,6 +3,7 @@
 import { bareSubject } from "./subject";
 import type { Account, Address, Message } from "./api";
 import { escapeHtml, quotable } from "./mailHtml";
+import { signatureHtml } from "./signature";
 import type { F, T } from "./settings";
 
 export interface Content {
@@ -17,9 +18,8 @@ export interface Content {
   sourceId: string | null;
 }
 
-export const signatureHtml = (a: Account | undefined) => (a?.signature.trim() ? `<div class="signature">-- <br>${escapeHtml(a.signature.trim()).replace(/\n/g, "<br>")}</div>` : "");
 /** An empty line to write on, then the signature. */
-export const blankBody = (a: Account | undefined) => `<div><br></div>${signatureHtml(a) && `<div><br></div>${signatureHtml(a)}`}`;
+export const blankBody = (a: Account | undefined, reply = false) => `<div><br></div>${signatureHtml(a, reply) && `<div><br></div>${signatureHtml(a, reply)}`}`;
 
 const full = (a: Address) => (a.name ? `${escapeHtml(a.name)} &lt;${escapeHtml(a.address)}&gt;` : escapeHtml(a.address));
 
@@ -27,7 +27,7 @@ export function answer(kind: "reply" | "replyAll" | "forward", m: Message, accou
   const from = { name: m.fromName, address: m.fromAddress };
   const { to = [], cc = [], replyTo = [] } = m.recipients;
   const mine = isMe(m.fromAddress);
-  const base = { accountId: m.accountId, bcc: [], bodyHtml: blankBody(account), sourceId: m.id };
+  const base = { accountId: m.accountId, bcc: [], bodyHtml: blankBody(account, true), sourceId: m.id };
 
   if (kind === "forward") {
     const head = [[t("from"), full(from)], [t("date"), escapeHtml(f.fullDate(m.date))], [t("subject"), escapeHtml(m.subject)], [t("to"), to.map(full).join(", ")]];

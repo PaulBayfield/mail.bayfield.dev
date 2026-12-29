@@ -1,16 +1,17 @@
 // Writing: a window in the corner (the whole screen on phones), saved as a draft while you type.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ConfirmDialog, LinkIcon, List, ListOrdered, Maximize, Minimize, Minus, MoreHorizontal, Paperclip, PromptDialog, Send, Trash, X, useToast } from "@paulbayfield/ui";
+import { ConfirmDialog, Maximize, Minimize, Minus, MoreHorizontal, Paperclip, Send, Trash, X, useToast } from "@paulbayfield/ui";
 import { accountName, api, type Account, type Draft, type DraftFile } from "../lib/api";
 import { useApp } from "../lib/app";
-import { blankBody, signatureHtml, type Content } from "../lib/compose";
+import { type Content } from "../lib/compose";
 import { uploadFile } from "../lib/desktop";
 import { cleanInput } from "../lib/mailHtml";
+import { fromEditor, signatureHtml, toEditor } from "../lib/signature";
 import { useSettings } from "../lib/settings";
 import { FileCard, htmlText } from "./common";
 import { AddressField } from "./AddressField";
-import { Bold, Italic, Underline } from "./icons";
+import { useRichText } from "./RichText";
 
 export interface ComposerStart {
   content: Content;
@@ -32,10 +33,9 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
   const [size, setSize] = useState<"normal" | "small" | "large">("normal");
   const [sending, setSending] = useState(false);
   const [dropping, setDropping] = useState(false);
-  const [ask, setAsk] = useState<"subject" | "attachment" | "link" | null>(null);
+  const [ask, setAsk] = useState<"subject" | "attachment" | null>(null);
   const editor = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const selection = useRef<Range | null>(null);
 
   // --- Saving: one request at a time, always with the latest content ---
   const latest = useRef(content);
@@ -86,7 +86,7 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
   );
 
   useEffect(() => {
-    editor.current!.innerHTML = cleanInput(content.bodyHtml);
+    editor.current!.innerHTML = toEditor(content.bodyHtml, true);
     // A forwarded message brings its attachments: the server adds them to the draft.
     if (content.mode === "forward" && !id.current) void save().catch(() => {});
     if (content.to.length || content.mode === "reply") {
@@ -102,16 +102,17 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const typed = () => change({ bodyHtml: editor.current!.innerHTML });
+  const typed = () => change({ bodyHtml: fromEditor(editor.current!) });
+  const rich = useRichText(editor, typed);
 
   /** Another account to send from: its signature replaces the first one's. */
   const pickAccount = (next: Account) => {
     const el = editor.current!;
+    const signature = toEditor(signatureHtml(next, content.mode !== "new"));
     const old = el.querySelector(".signature");
-    if (old) old.outerHTML = signatureHtml(next);
-    else if (next.signature && !el.textContent?.trim()) el.innerHTML = blankBody(next);
-    else el.insertAdjacentHTML("beforeend", signatureHtml(next));
-    change({ accountId: next.id, bodyHtml: el.innerHTML });
+    if (old) old.outerHTML = signature;
+    else if (signature) el.insertAdjacentHTML("beforeend", el.textContent?.trim() ? signature : `<div><br></div>${signature}`);
+    change({ accountId: next.id, bodyHtml: fromEditor(el) });
   };
 
   const text = () => {
@@ -184,19 +185,9 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
     }
   };
 
-  const format = (command: string, value?: string) => {
-    editor.current?.focus();
-    document.execCommand(command, false, value);
-    typed();
-  };
-
   const account = accounts.find((a) => a.id === content.accountId);
   const title = content.subject || t(content.mode === "forward" ? "forward" : content.mode === "reply" ? "reply" : "newMessage");
-  const button = (label: string, icon: React.ReactNode, onClick: () => void, extra = "") => (
-    <button type="button" className={`icon-button small ${extra}`} title={label} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
-      {icon}
-    </button>
-  );
+  const { button } = rich;
 
   return (
     <div
@@ -207,12 +198,9 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
           e.preventDefault();
           void send();
-        } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && "biu".includes(e.key.toLowerCase()) && e.target === editor.current) {
-          // Ctrl+B is the sidebar's everywhere else.
-          e.preventDefault();
-          e.stopPropagation();
-          format({ b: "bold", i: "italic", u: "underline" }[e.key.toLowerCase()]!);
-        } else if (e.key === "Escape" && !ask) {
+        } else if (rich.keys(e)) {
+          return;
+        } else if (e.key === "Escape" && !ask && !rich.asking) {
           e.preventDefault();
           e.stopPropagation();
           void close();
@@ -294,10 +282,6 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
             e.preventDefault();
             document.execCommand("insertHTML", false, cleanInput(html));
           }}
-          onBlur={() => {
-            const s = getSelection();
-            if (s?.rangeCount && editor.current?.contains(s.anchorNode)) selection.current = s.getRangeAt(0).cloneRange();
-          }}
         />
         {content.quoteHtml && (
           <>
@@ -313,16 +297,7 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
               <FileCard
                 key={x.id}
                 {...x}
-                onRemove={
-                  <button
-                    type="button"
-                    className="icon-button small"
-                    title={t("removeFile", { name: x.name })}
-                    onClick={() => void api(`/app/drafts/${id.current}/files/${x.id}`, { method: "DELETE" }).then(() => setFiles((all) => all.filter((y) => y.id !== x.id)), (e: Error) => toast(e.message, "error"))}
-                  >
-                    <X size={13} />
-                  </button>
-                }
+                onRemove={() => void api(`/app/drafts/${id.current}/files/${x.id}`, { method: "DELETE" }).then(() => setFiles((all) => all.filter((y) => y.id !== x.id)), (e: Error) => toast(e.message, "error"))}
               />
             ))}
             {uploads.map((u) => (
@@ -337,16 +312,7 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
           {t("send")}
         </button>
         <span className="composer-tools">
-          {button(t("bold"), <Bold size={15} />, () => format("bold"))}
-          {button(t("italic"), <Italic size={15} />, () => format("italic"))}
-          {button(t("underline"), <Underline size={15} />, () => format("underline"))}
-          {button(t("bulletList"), <List size={15} />, () => format("insertUnorderedList"))}
-          {button(t("numberedList"), <ListOrdered size={15} />, () => format("insertOrderedList"), "hide-narrow")}
-          {button(t("addLink"), <LinkIcon size={15} />, () => {
-            const s = getSelection();
-            if (s?.rangeCount && editor.current?.contains(s.anchorNode)) selection.current = s.getRangeAt(0).cloneRange();
-            setAsk("link");
-          })}
+          {rich.buttons}
           {button(t("attach"), <Paperclip size={15} />, () => picker.current?.click())}
         </span>
         <span className="toolbar-spacer" />
@@ -363,28 +329,7 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
         />
       </footer>
       {dropping && <div className="drop-hint">{t("dropFiles")}</div>}
-      {ask === "link" && (
-        <PromptDialog
-          title={t("addLink")}
-          label={t("linkAddress")}
-          initial="https://"
-          action={t("addLink")}
-          onClose={() => setAsk(null)}
-          onSubmit={(value) => {
-            setAsk(null);
-            const url = /^(https?:|mailto:)/i.test(value) ? value : `https://${value}`;
-            editor.current?.focus();
-            const s = getSelection()!;
-            if (selection.current) {
-              s.removeAllRanges();
-              s.addRange(selection.current);
-            }
-            if (s.isCollapsed) document.execCommand("insertHTML", false, cleanInput(`<a href="${encodeURI(url)}">${url.replace(/[<&]/g, "")}</a>`));
-            else document.execCommand("createLink", false, url);
-            typed();
-          }}
-        />
-      )}
+      {rich.dialog}
       {(ask === "subject" || ask === "attachment") && (
         <ConfirmDialog
           title={t(ask === "subject" ? "noSubjectConfirm" : "forgotAttachment")}

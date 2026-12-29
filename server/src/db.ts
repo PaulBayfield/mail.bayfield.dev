@@ -76,6 +76,10 @@ const MIGRATIONS: string[] = [
     label text NOT NULL DEFAULT '',
     color text NOT NULL DEFAULT '#4285f4',
     signature text NOT NULL DEFAULT '',
+    -- Also under answers and forwards.
+    signature_replies boolean NOT NULL DEFAULT true,
+    -- How the last connection was protected (quantum.ts), e.g. "TLS 1.3, X25519MLKEM768".
+    encryption text NOT NULL DEFAULT '',
     position integer NOT NULL DEFAULT 0,
     username text NOT NULL DEFAULT '',
     -- Encrypted (see crypto.ts): the password, or the OAuth tokens.

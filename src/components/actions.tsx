@@ -1,7 +1,7 @@
 // The actions on conversations, as the list, the reading pane, the menus and the keys offer them.
 
 import type { ReactNode } from "react";
-import { Archive, Ban, Star, Trash } from "@paulbayfield/ui";
+import { Archive, Ban, Mail, Star, Trash } from "@paulbayfield/ui";
 import type { Action, Thread } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useSettings, type T } from "../lib/settings";
@@ -64,6 +64,9 @@ export function useAct() {
 
   const menu = (threads: Target[]): MenuEntry[] =>
     cleanEntries([
+      threads.length === 1 && threads[0].threadId !== app.open && { label: t("open"), icon: <Mail />, onClick: () => app.openThread(threads[0].threadId) },
+      threads.length > 1 && { header: t("selectedCount", { n: threads.length }) },
+      threads.length === 1 && "separator",
       ...buttons(threads).map((b) => ({ label: b.label, icon: b.icon, shortcut: b.key, danger: b.danger, onClick: () => app.act(b.action, threads) })),
       "separator",
       new Set(threads.map((x) => x.accountId)).size === 1 && {

@@ -118,7 +118,8 @@ api.patch("/accounts/:id", async (c) => {
   const patch: Record<string, unknown> = {};
   if (b.name !== undefined) patch.name = str(b.name, 100).replace(/[\r\n]+/g, " ");
   if (b.label !== undefined) patch.label = str(b.label, 40);
-  if (b.signature !== undefined) patch.signature = str(b.signature, 5000);
+  if (b.signature !== undefined) patch.signature = str(b.signature, 200_000);
+  if (typeof b.signatureReplies === "boolean") patch.signatureReplies = b.signatureReplies;
   if (b.color !== undefined) {
     if (!COLORS.includes(b.color as string)) throw bad();
     patch.color = b.color;
