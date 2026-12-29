@@ -115,7 +115,8 @@ const OAUTH = {
   google: {
     authorize: "https://accounts.google.com/o/oauth2/v2/auth",
     token: "https://oauth2.googleapis.com/token",
-    scope: "openid email profile https://mail.google.com/",
+    // The contacts are for their photos, and can be refused.
+    scope: "openid email profile https://mail.google.com/ https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly",
     // A refresh token comes only with the consent page.
     extra: { access_type: "offline", prompt: "consent" },
   },
@@ -168,7 +169,7 @@ async function tokenRequest(provider: OAuthProvider, params: Record<string, stri
     body: new URLSearchParams({ client_id: client.clientId, client_secret: client.clientSecret, ...params }),
     signal: AbortSignal.timeout(20_000),
   });
-  const json = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; id_token?: string; error?: string; error_description?: string };
+  const json = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; id_token?: string; scope?: string; error?: string; error_description?: string };
   if (res.ok && json.access_token) return json;
   const message = (json.error_description ?? json.error ?? `The provider answered ${res.status}`).split(/\r?\n/)[0];
   if (json.error === "invalid_grant" || json.error === "interaction_required") throw new SignInExpired(message);
@@ -178,6 +179,8 @@ async function tokenRequest(provider: OAuthProvider, params: Record<string, stri
 /** Ends the consent round trip: the tokens, and whose mailbox it is. */
 export async function exchangeCode(provider: OAuthProvider, code: string, verifier: string) {
   const json = await tokenRequest(provider, { grant_type: "authorization_code", code, redirect_uri: redirectUri(provider), code_verifier: verifier });
+  // Google lets each access be ticked or not.
+  if (provider === "google" && json.scope && !json.scope.split(" ").includes("https://mail.google.com/")) throw new Error("Gmail access wasn't ticked on Google's page: try again with it");
   if (!json.refresh_token || !json.id_token) throw new Error("The provider didn't give lasting access. Try again.");
   // Straight from the token endpoint over TLS, so its claims can be read as they are (OIDC Core 3.1.3.7).
   const claims = JSON.parse(Buffer.from(json.id_token.split(".")[1], "base64url").toString("utf8")) as { email?: string; preferred_username?: string; name?: string; tid?: string };

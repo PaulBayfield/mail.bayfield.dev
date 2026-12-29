@@ -212,6 +212,15 @@ const MIGRATIONS: string[] = [
     fetched_at timestamptz NOT NULL DEFAULT now()
   );
   `,
+  /* 3: the photos Google knows for an account's contacts (photos.ts) */ `
+  ALTER TABLE accounts ADD COLUMN photos text NOT NULL DEFAULT '';
+  CREATE TABLE google_photos (
+    account_id bigint NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    address text NOT NULL,
+    url text NOT NULL,
+    PRIMARY KEY (account_id, address)
+  );
+  `,
 ];
 
 export async function migrate() {

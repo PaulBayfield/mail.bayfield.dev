@@ -13,6 +13,7 @@ import { BODY_DAYS, SYNC_MINUTES } from "./config.ts";
 import { credentials, getAccount, imapClient, reason, type Account } from "./accounts.ts";
 import { sha256 } from "./crypto.ts";
 import { sql } from "./db.ts";
+import { syncPhotos } from "./photos.ts";
 import { describe } from "./quantum.ts";
 import { publish } from "./events.ts";
 import { decodeText, decodeTransfer, htmlToText, makeSnippet, readStructure, searchable, type Parts } from "./mime.ts";
@@ -157,6 +158,7 @@ class Worker {
       }
       await this.fillBodies(client, Infinity);
       if (full) lastFull = Date.now();
+      if (full && account.provider === "google") void this.photos();
       this.failures = 0;
       await sql`UPDATE accounts SET status = 'ok', error = '', synced_at = now() WHERE id = ${this.accountId}`;
       if (full) this.changed();
@@ -178,6 +180,17 @@ class Worker {
         void client.idle().catch(() => {});
       }
       await this.sleep(SYNC_MINUTES * 60_000);
+    }
+  }
+
+  /** Beside the mail: whatever happens here doesn't matter to it. */
+  private async photos() {
+    try {
+      const account = await getAccount(this.accountId);
+      const auth = account && (await credentials(account));
+      if (auth && "accessToken" in auth) await syncPhotos(account, auth.accessToken);
+    } catch (e) {
+      console.warn(`Account ${this.accountId}: contact photos: ${reason(e)}`);
     }
   }
 

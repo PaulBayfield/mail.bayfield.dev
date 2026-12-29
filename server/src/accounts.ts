@@ -3,6 +3,7 @@
 import { ImapFlow, type ImapFlowOptions } from "imapflow";
 import nodemailer from "nodemailer";
 import { ALLOW_INSECURE_MAIL } from "./config.ts";
+import type { PhotosState } from "./photos.ts";
 import { decrypt, encrypt } from "./crypto.ts";
 import { sql } from "./db.ts";
 import { refresh, type OAuthProvider, type Security, type Servers, type Tokens } from "./providers.ts";
@@ -21,6 +22,8 @@ export interface Account extends Servers {
   signatureReplies: boolean;
   /** How the last connection was protected: see quantum.ts. */
   encryption: string;
+  /** Google accounts: whether the photos of its contacts can be read. */
+  photos: PhotosState;
   position: number;
   username: string;
   secret: string;

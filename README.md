@@ -151,7 +151,7 @@ npm run dev                      # web on :1510, proxying /api
 
 | Provider | How |
 |---|---|
-| Gmail, Google Workspace | An [app password](https://myaccount.google.com/apppasswords), or "Sign in with Google" with your own OAuth client (scope `https://mail.google.com/`, redirect URI `${PUBLIC_URL}/api/app/connect/google/callback`). While its consent screen is in "Testing", Google ends each connection after 7 days |
+| Gmail, Google Workspace | An [app password](https://myaccount.google.com/apppasswords), or "Sign in with Google" with your own OAuth client (scope `https://mail.google.com/`, and `contacts.readonly` + `contacts.other.readonly` with the People API for your contacts' photos; redirect URI `${PUBLIC_URL}/api/app/connect/google/callback`). While its consent screen is in "Testing", Google ends each connection after 7 days |
 | Outlook, Hotmail, Microsoft 365 | "Sign in with Microsoft", with your own app registration (redirect URI `${PUBLIC_URL}/api/app/connect/microsoft/callback`). Microsoft no longer accepts passwords. Work and school accounts use the same button, but their administrator may have to approve the app, and to allow IMAP and authenticated SMTP |
 | iCloud, Yahoo, Fastmail… | An app password; the servers are filled in |
 | Anything else | Password; the servers are looked up, and can be typed |
@@ -186,7 +186,7 @@ aren't code-signed (SmartScreen may ask to confirm), and there's no automatic up
   their SHA-256 is stored. Writes must come from the app's own origin.
 - A message is cleaned (DOMPurify) and shown in a sandboxed frame without scripts, under a policy that
   only allows the pictures you agreed to.
-- Sender pictures come from Gravatar (which gets a hash of the address) or the company's website, are
+- Sender pictures come from your Google contacts (accounts signed in with Google), Gravatar (which gets a hash of the address) or the company's website, are
   looked up by the server and kept; never for spam. Settings → Layout turns them off.
 - Pictures are fetched by the server, from public addresses only: a mail can't reach your network.
 

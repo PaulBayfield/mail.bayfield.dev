@@ -239,9 +239,9 @@ threads.get("/face", async (c) => {
   rateLimit(c, "faces", 3000, 10 * 60_000);
   const address = str(c.req.query("a"), 320).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+$/.test(address)) throw bad();
-  const face = await Promise.race([faceOf(address), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
+  const face = await Promise.race([faceOf(address, c.get("user").id), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
   if (!face) return c.body(null, 204, { "Cache-Control": "no-store" });
-  if (!face.data) return c.body(null, 204, { "Cache-Control": "private, max-age=86400" });
+  if (!face.data) return c.body(null, 204, { "Cache-Control": "private, max-age=3600" });
   return c.body(new Uint8Array(face.data), 200, { "Content-Type": face.type, "Cache-Control": "private, max-age=604800" });
 });
 

@@ -36,6 +36,8 @@ export interface Account extends Servers {
   signatureReplies: boolean;
   /** "TLS 1.3, X25519MLKEM768": how its mail server is reached. */
   encryption: string;
+  /** Google accounts: whether the photos of its contacts can be read. */
+  photos: "" | "ok" | "denied" | "disabled";
   status: "new" | "ok" | "error" | "auth";
   error: string;
   syncedAt: string | null;

@@ -167,7 +167,7 @@ api.get("/connect/:provider/callback", async (c) => {
   if (!saved || !code || !isOAuthProvider(provider)) return back({ connect_error: "This sign-in has expired. Try again." });
   try {
     const { email, name, servers, tokens } = await exchangeCode(provider, code, saved.verifier);
-    const values = { ...servers, provider, username: email, secret: encrypt(tokens), status: "new", error: "" };
+    const values = { ...servers, provider, username: email, secret: encrypt(tokens), status: "new", error: "", photos: "" };
     const [account] = await sql<Account[]>`
       INSERT INTO accounts ${sql({ ...values, userId: user.id, email, name: name || user.name, color: await nextColor(user.id) } as never)}
       ON CONFLICT (user_id, email) DO UPDATE SET ${sql(values as never)} RETURNING *`;

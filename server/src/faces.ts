@@ -1,10 +1,12 @@
-// Pictures for the people and companies who write: their Gravatar, else their company's icon (from its
+// Pictures for the people and companies who write: their Google photo when one of the user's accounts
+// knows them (photos.ts), their Gravatar, else their company's icon (from its
 // own website). Looked up by this server and kept, so a sender can't tell when a mail is read; Gravatar
 // gets a hash of the address.
 
 import { sha256 } from "./crypto.ts";
 import { sql } from "./db.ts";
 import { download, fetchImage } from "./images.ts";
+import { googlePhoto } from "./photos.ts";
 
 /** Mail providers: their icon says nothing about who writes. */
 const PROVIDERS = /^((gmail|googlemail|icloud|me|mac|aol|fastmail|hey|proton|protonmail|pm|zoho|mail|web|t-online|laposte|free|orange|wanadoo|sfr|bbox|neuf)\.(com|me|ch|net|fr|de|fm|ru)|(outlook|hotmail|live|msn|yahoo|ymail|gmx|yandex)\.[a-z.]+)$/;
@@ -84,8 +86,13 @@ async function kept(key: string, look: () => Promise<Face>): Promise<Face> {
   return p;
 }
 
-export async function faceOf(address: string): Promise<Face> {
+export async function faceOf(address: string, userId: string): Promise<Face> {
   const hash = sha256(address);
+  const photo = await googlePhoto(address, userId);
+  if (photo) {
+    const face = await kept(`photo:${sha256(photo)}`, async () => (await first([photo])) ?? NONE);
+    if (face.data) return face;
+  }
   const own = await kept(`person:${hash}`, async () => (await first([`https://gravatar.com/avatar/${hash}?s=160&d=404`])) ?? NONE);
   if (own.data) return own;
   const domain = companyDomain(address);

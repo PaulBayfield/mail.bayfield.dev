@@ -2,7 +2,7 @@
 // connecting or removing one.
 
 import { useState } from "react";
-import { ChevronDown, ConfirmDialog, PageHeader, Plus, Row, useToast } from "@paulbayfield/ui";
+import { Check, ChevronDown, ConfirmDialog, PageHeader, Plus, Row, useToast } from "@paulbayfield/ui";
 import { COLORS, accountName, api, type Account } from "../../lib/api";
 import type { AppContextValue } from "../../lib/app";
 import { useSettings } from "../../lib/settings";
@@ -81,6 +81,17 @@ function AccountRow({ app, account: a, open, toggle }: { app: AppContextValue; a
           {a.encryption && (
             <Row label={t("encryption")} hint={t(a.encryption.includes("MLKEM") ? "encryptionQuantum" : "encryptionClassic")}>
               <span className="muted small">{a.encryption}</span>
+            </Row>
+          )}
+          {a.provider === "google" && a.photos && (
+            <Row label={t("contactPhotos")} hint={t(`contactPhotos_${a.photos}`)}>
+              {a.photos === "denied" ? (
+                <button className="text-button" onClick={() => app.addAccount(a.email)}>
+                  {t("reconnect")}
+                </button>
+              ) : (
+                a.photos === "ok" && <Check size={16} />
+              )}
             </Row>
           )}
           <Row label={t("signature")} hint={t("signatureHint")} stack>
