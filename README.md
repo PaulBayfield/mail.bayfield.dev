@@ -53,6 +53,7 @@ This is a personal project built for my own use, not a polished product: expect 
 - **Drag** conversations from the list to a folder: their account unfolds, the others refuse them.
 - **Filters** to combine: unread, starred, attachments, sent directly to you, people you've written to,
   newsletters or none, period, account.
+- **Privacy mode** (`H`): mail, people and accounts are blurred until you hover them.
 - **Technical details** of a message (⋯ menu): the servers it went through with their IPs, SPF, DKIM and
   DMARC, its raw headers, and the original as `.eml`.
 - **Right-click** anything for its menu (`Shift` + right-click for the browser's), hover a conversation

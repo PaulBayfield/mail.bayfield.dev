@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppShell, Compose, ConfirmDialog, SignIn, Spinner, ToastProvider, Refresh as RefreshIcon, invalidate, prefetch, useApi, useAuth, useFetching, useToast, type AppShortcut } from "@paulbayfield/ui";
+import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
+import { AppShell, Compose, ConfirmDialog, Eye, EyeOff, SignIn, Spinner, ToastProvider, Refresh as RefreshIcon, invalidate, prefetch, useApi, useAuth, useFetching, useToast, type AppShortcut } from "@paulbayfield/ui";
 import { accountName, api, type Action, type Conversation, type Draft, type DraftRow, type Mailbox, type Me, type ServerInfo, type Thread, type Undo } from "./lib/api";
 import { AppContext, type AppContextValue, type ComposeRequest } from "./lib/app";
 import { answer, blankBody, type Content } from "./lib/compose";
@@ -212,6 +212,11 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
     }
   };
 
+  // The stylesheet reads it ("Privacy mode" in mail.css).
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-privacy", settings.privacy);
+  }, [settings.privacy]);
+
   // --- What the server says ---
 
   useLive((e) => {
@@ -226,7 +231,10 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
       refreshAll();
     } else if (e.type === "actionFailed") toast(e.error, "error");
     else if (e.type === "mail" && settings.notifications && !(document.hasFocus() && document.visibilityState === "visible")) {
-      void notify(e.count > 1 ? t("newMail", { n: e.count }) : e.from, e.count > 1 ? `${e.from}: ${e.subject}` : e.subject || t("noSubject"), () => navigate({ name: "inbox" }, { open: e.threadId }));
+      // Shown over other apps, where nothing can blur it.
+      const open = () => navigate({ name: "inbox" }, { open: e.threadId });
+      if (settings.privacy) void notify(t("appName"), t("newMail", { n: e.count }), open);
+      else void notify(e.count > 1 ? t("newMail", { n: e.count }) : e.from, e.count > 1 ? `${e.from}: ${e.subject}` : e.subject || t("noSubject"), open);
     }
   });
 
@@ -436,6 +444,7 @@ function Frame({
     },
     { keys: ["Z"], label: t("scUndo"), key: "z", run: undo },
     { keys: ["G"], label: t("scRefresh"), key: "g", run: sync },
+    { keys: ["H"], label: t("privacy"), key: "h", run: () => update({ privacy: !settings.privacy }) },
   ];
   // Not listed twice: the other half of J / K.
   const handled: AppShortcut[] = [...shortcuts, { keys: [], label: "", key: ["k", "arrowup"], run: () => step(-1) }];
@@ -459,15 +468,20 @@ function Frame({
       version={server?.version && server.version !== "dev" ? server.version : __APP_VERSION__}
       title={
         <>
-          <span className="title-text">{title}</span>
+          <span className={`title-text${folder || here || route.name === "search" ? " private" : ""}`}>{title}</span>
           {unread > 0 && <span className="title-count">{t("unreadCount", { n: unread })}</span>}
         </>
       }
       loading={list.loading && !list.threads}
       actions={
-        <button className="icon-button" title={`${t("refresh")} (G)`} onClick={sync}>
-          <span className={`refresh${fetching ? " spinning" : ""}`}><RefreshIcon /></span>
-        </button>
+        <>
+          <button className={`icon-button${settings.privacy ? " active" : ""}`} title={`${t(settings.privacy ? "privacyOff" : "privacyOn")} (H)`} aria-pressed={settings.privacy} onClick={() => update({ privacy: !settings.privacy })}>
+            {settings.privacy ? <EyeOff /> : <Eye />}
+          </button>
+          <button className="icon-button" title={`${t("refresh")} (G)`} onClick={sync}>
+            <span className={`refresh${fetching ? " spinning" : ""}`}><RefreshIcon /></span>
+          </button>
+        </>
       }
       sidebar={<MailSidebar />}
       sidebarTop={

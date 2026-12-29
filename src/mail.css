@@ -527,3 +527,26 @@
 .filter-chips { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--border); }
 .filter-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12px; background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--text); }
 .filter-chip:hover { background: color-mix(in srgb, var(--primary) 24%, transparent); }
+
+/* ----- Privacy mode: blurred until the pointer is on it (as Calendar's) ----- */
+
+:root[data-privacy] :is(
+  .thread:not(:hover) :is(.face, .thread-people, .thread-text),
+  .reader-subject:not(:hover),
+  .reader-account:not(:hover),
+  .card:not(:hover) :is(.card-avatar, .card-name, .card-to, .card-snippet, .card-body),
+  .person:not(:hover) > *,
+  .panel .file:not(:hover) > *,
+  .composer:not(:hover, :focus-within) :is(.composer-title, .composer-fields, .composer-body),
+  .account-group > .sidebar-row:not(:hover) .row-label,
+  .folder-row:not(:hover) .row-label,
+  .settings-list-row:not(:hover) .settings-list-main,
+  .search-result:not(:hover, .active) :is(.search-result-text, .search-result-when),
+  .list-search:not(:hover, :focus-within) input:not(:placeholder-shown),
+  .title-text.private:not(:hover),
+  .menu-label:not(:hover),
+  .drag-chip
+) { filter: blur(6px); }
+:root[data-privacy] :is(.face, .thread-people, .thread-text, .reader-subject, .reader-account, .card-avatar, .card-name, .card-to, .card-snippet, .card-body, .person > *, .file > *, .row-label, .title-text, .search-result-text) { transition: filter 120ms; }
+/* The blur spreads past the text: not into its neighbours. */
+:root[data-privacy] .card:not(:hover) .card-body { overflow: hidden; }

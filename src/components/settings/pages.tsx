@@ -24,6 +24,9 @@ function MailRows() {
           }}
         />
       </Row>
+      <Row label={t("privacy")} hint={t("privacyHint")}>
+        <Switch checked={settings.privacy} onChange={(privacy) => update({ privacy })} />
+      </Row>
       <Row label={t("images")} hint={t("imagesHint")}>
         <Select value={settings.images} options={[[false, t("imagesAsk")], [true, t("imagesAlways")]]} onChange={(images) => update({ images })} />
       </Row>

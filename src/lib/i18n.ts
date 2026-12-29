@@ -320,6 +320,10 @@ const en = {
   scRead: "Mark as read or unread",
   scStar: "Star",
   scRefresh: "Check for new mail",
+  privacy: "Privacy mode",
+  privacyOn: "Privacy mode: blur mail",
+  privacyOff: "Show mail",
+  privacyHint: "Blurs mail, people and accounts until you hover them. Notifications no longer say who writes.",
 };
 type Key = keyof typeof en;
 
@@ -634,6 +638,10 @@ const fr: Record<Key, string> = {
   scRead: "Marquer comme lu ou non lu",
   scStar: "Suivre",
   scRefresh: "Relever les e-mails",
+  privacy: "Mode discret",
+  privacyOn: "Mode discret : flouter les e-mails",
+  privacyOff: "Afficher les e-mails",
+  privacyHint: "Floute les e-mails, les personnes et les comptes ; le survol les révèle. Les notifications ne disent plus qui écrit.",
 };
 
 export type StringKey = Key;

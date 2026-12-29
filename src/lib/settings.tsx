@@ -28,6 +28,8 @@ export interface Settings extends BaseSettings {
   /** Show pictures from the internet without asking. */
   images: boolean;
   notifications: boolean;
+  /** Blurs mail, people and accounts until the pointer is on them. */
+  privacy: boolean;
   /** Opens the next conversation once one is archived or deleted. */
   advance: boolean;
   /** Accounts whose folders are unfolded in the sidebar. */
@@ -75,7 +77,7 @@ function mailFormats(lang: Lang, shared: Formats) {
 
 const store = createSettings<Settings, StringKey, ReturnType<typeof mailFormats>>({
   app: "mail",
-  defaults: { panel: false, listWidth: 460, listHeight: 320, pane: "right", lines: "auto", spacing: "normal", snippets: true, avatars: true, faces: true, whiteMail: false, groupDates: true, undoSend: 10, images: false, notifications: false, advance: true, openAccounts: [], closeToTray: true },
+  defaults: { panel: false, listWidth: 460, listHeight: 320, pane: "right", lines: "auto", spacing: "normal", snippets: true, avatars: true, faces: true, whiteMail: false, groupDates: true, undoSend: 10, images: false, notifications: false, privacy: false, advance: true, openAccounts: [], closeToTray: true },
   strings,
   formats: mailFormats,
 });
