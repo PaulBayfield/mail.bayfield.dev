@@ -20,6 +20,8 @@ export function MailBody({ message: m, frame, onMenu }: { message: Message; fram
   const ref = frame ?? own;
   const [shown, setShown] = useState(false);
   const [quote, setQuote] = useState(false);
+  const open = useRef(quote);
+  open.current = quote;
   const [height, setHeight] = useState(60);
   const images = settings.images || m.showImages || shown;
 
@@ -33,9 +35,11 @@ export function MailBody({ message: m, frame, onMenu }: { message: Message; fram
   const observer = useRef<ResizeObserver>(undefined);
   const latest = useRef({ compose, openMenu, linkMenu, textMenu, onMenu });
   latest.current = { compose, openMenu, linkMenu, textMenu, onMenu };
-  const onLoad = useCallback(() => {
+  const wired = useRef<Document>(undefined);
+  const wire = useCallback(() => {
     const doc = ref.current?.contentDocument;
-    if (!doc?.body) return;
+    if (!doc?.body || wired.current === doc) return;
+    wired.current = doc;
     const measure = () => {
       // The horizontal scrollbar of a wide newsletter takes room too.
       const bar = doc.body.scrollWidth > doc.body.clientWidth ? 14 : 0;
@@ -113,6 +117,25 @@ export function MailBody({ message: m, frame, onMenu }: { message: Message; fram
   }, [ref]);
   useEffect(() => () => observer.current?.disconnect(), []);
 
+  // As soon as the text is there: "load" waits for every picture, and until then the mail would be
+  // cut short and its links dead.
+  useEffect(() => {
+    let frame = 0;
+    const look = () => {
+      const doc = ref.current?.contentDocument;
+      if (doc?.URL === "about:srcdoc" && doc.body && doc.readyState !== "loading" && doc !== wired.current) {
+        wire();
+        doc.body.classList.toggle("show-quote", open.current);
+      } else frame = requestAnimationFrame(look);
+    };
+    look();
+    const stop = setTimeout(() => cancelAnimationFrame(frame), 10_000);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(stop);
+    };
+  }, [mail.srcdoc, ref, wire]);
+
   useEffect(() => {
     ref.current?.contentDocument?.body?.classList.toggle("show-quote", quote);
   }, [quote, ref]);
@@ -143,7 +166,7 @@ export function MailBody({ message: m, frame, onMenu }: { message: Message; fram
         srcDoc={mail.srcdoc}
         style={{ height }}
         onLoad={() => {
-          onLoad();
+          wire();
           ref.current?.contentDocument?.body?.classList.toggle("show-quote", quote);
         }}
       />

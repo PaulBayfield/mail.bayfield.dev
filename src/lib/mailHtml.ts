@@ -18,14 +18,46 @@ const FORBID_ATTR = ["srcset", "ping", "autofocus", "popover", "popovertarget", 
 export const LAYOUT_ATTR = ["align", "valign", "width", "height", "bgcolor", "color", "face", "size", "border", "cellpadding", "cellspacing", "colspan", "rowspan", "span", "nowrap", "hspace", "vspace", "rules", "frame", "dir", "lang", "start", "type", "clear", "noshade", "scope", "coords", "shape"];
 
 function clean(html: string): HTMLElement {
-  return DOMPurify.sanitize(html, { WHOLE_DOCUMENT: true, RETURN_DOM: true, FORBID_TAGS, FORBID_ATTR, ADD_URI_SAFE_ATTR: LAYOUT_ATTR, ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|cid|data):|\/\/)/i }) as HTMLElement;
+  return DOMPurify.sanitize(html, { WHOLE_DOCUMENT: true, RETURN_DOM: true, FORBID_TAGS, FORBID_ATTR, ADD_URI_SAFE_ATTR: LAYOUT_ATTR, ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|cid|data):|\/\/|www\.)/i }) as HTMLElement;
 }
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** Addresses in a text: "https://…", "www.…" and e-mail addresses, without the punctuation after them. */
+const ADDRESSES = /\b((?:https?:\/\/|www\.)[^\s<>"]*[^\s<>".,;:!?)\]'])|([\w.+-]+@[\w-]+\.[\w.-]*\w)/gi;
+const target = (all: string, url?: string) => (!url ? `mailto:${all}` : /^www\./i.test(url) ? `https://${url}` : url);
+
 /** Plain text as HTML: links become links, line breaks stay. */
 export function textToHtml(text: string) {
-  return escapeHtml(text).replace(/\b(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])|([\w.+-]+@[\w-]+\.[\w.-]*\w)/g, (all, url?: string) => `<a href="${url ? all : `mailto:${all}`}">${all}</a>`);
+  let out = "";
+  let at = 0;
+  for (const m of text.matchAll(ADDRESSES)) {
+    out += `${escapeHtml(text.slice(at, m.index))}<a href="${escapeHtml(target(m[0], m[1]))}">${escapeHtml(m[0])}</a>`;
+    at = m.index + m[0].length;
+  }
+  return out + escapeHtml(text.slice(at));
+}
+
+/** Addresses only written out in an HTML mail, as links too. */
+function linkText(root: HTMLElement) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const found: Text[] = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (/:\/\/|www\.|@/i.test(node.data) && !node.parentElement?.closest("a, style, title")) found.push(node);
+  }
+  for (const node of found) {
+    const parts: (string | Node)[] = [];
+    let at = 0;
+    for (const m of node.data.matchAll(ADDRESSES)) {
+      const a = document.createElement("a");
+      a.href = target(m[0], m[1]);
+      a.textContent = m[0];
+      parts.push(node.data.slice(at, m.index), a);
+      at = m.index + m[0].length;
+    }
+    if (parts.length) node.replaceWith(...parts, node.data.slice(at));
+  }
 }
 
 const QUOTES = ".gmail_quote_container, .gmail_quote, blockquote[type=cite], .moz-cite-prefix, .yahoo_quoted, .protonmail_quote, #appendonsend, #divRplyFwdMsg, #mail-editor-reference-message-container";
@@ -37,6 +69,14 @@ function sizeOf(img: Element, side: "width" | "height"): number | null {
   const inline = new RegExp(`(?:^|[;\\s])${side}\\s*:\\s*([\\d.]+)px`, "i").exec(img.getAttribute("style") ?? "")?.[1];
   const value = inline ?? /^\s*([\d.]+)(px)?\s*$/i.exec(img.getAttribute(side) ?? "")?.[1];
   return value === undefined ? null : Number(value);
+}
+
+/** An empty picture with a text in the middle, cut where it doesn't fit. */
+function labelled(text: string, width: number, height: number) {
+  const fits = Math.floor((width - 12) / 6.6);
+  const label = text.length > fits ? `${text.slice(0, Math.max(fits - 1, 1))}…` : text;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><text x="50%" y="50%" dy=".35em" text-anchor="middle" font-family="Segoe UI,system-ui,sans-serif" font-size="12" fill="#808080">${escapeHtml(label)}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 /** Keeps the place of a picture that isn't shown, so the rest stays where it should be. */
@@ -57,7 +97,11 @@ function holdPlace(img: Element, tracker: boolean) {
   if (tracker) return;
   if (!width) img.setAttribute("width", String(side));
   if (!height) img.setAttribute("height", String(side));
-  if (alt) img.setAttribute("title", alt);
+  if (alt) {
+    img.setAttribute("title", alt);
+    // Often a button: its text is written in its place.
+    if ((width ?? 0) >= 60 && (height ?? 0) >= 16) img.setAttribute("src", labelled(alt, width!, height!));
+  }
   img.classList.add("mail-blocked");
 }
 
@@ -117,7 +161,10 @@ export function renderMail(m: Message, images: boolean, theme: Record<"text" | "
     if (/url\(|@import/i.test(style)) el.setAttribute("style", css(style));
   }
   for (const el of root.querySelectorAll("style")) el.textContent = css(el.textContent ?? "");
+  if (html) linkText(body);
   for (const a of root.querySelectorAll("a[href], area[href]")) {
+    const href = a.getAttribute("href")!.trim();
+    a.setAttribute("href", href.startsWith("//") ? `https:${href}` : /^www\./i.test(href) ? `https://${href}` : href);
     a.setAttribute("target", "_blank");
     a.setAttribute("rel", "noopener noreferrer");
     a.setAttribute("title", a.getAttribute("href")!);
