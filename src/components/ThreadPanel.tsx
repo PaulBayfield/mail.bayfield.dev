@@ -12,8 +12,13 @@ import { WindowControls } from "./desktop";
 
 export function ThreadPanel({ conversation: c }: { conversation: Conversation | undefined }) {
   const { t, f } = useSettings();
-  const { togglePanel } = useShell();
+  const { togglePanel, panelOverlaid, closePanel } = useShell();
   const app = useApp();
+  /** Over the page (phones), it gets out of the way of what it opens. */
+  const then = (run: () => void) => () => {
+    if (panelOverlaid) closePanel();
+    run();
+  };
   const people = new Map<string, string>();
   for (const m of c?.messages ?? []) for (const a of [{ name: m.fromName, address: m.fromAddress }, ...(m.recipients.to ?? []), ...(m.recipients.cc ?? [])]) if (!people.get(a.address)) people.set(a.address, a.name);
   const files = (c?.messages ?? []).flatMap((m) => m.attachments.filter((a) => !a.inline).map((a) => ({ m, a })));
@@ -39,12 +44,12 @@ export function ThreadPanel({ conversation: c }: { conversation: Conversation | 
                 return (
                   <div key={address} className="person" {...person({ name, address })}>
                     <Face name={name} address={address} size={26} />
-                    <button className="person-main" disabled={mine} onClick={() => app.compose({ kind: "new", accountId: c.accountId, to: [{ name, address }] })}>
+                    <button className="person-main" disabled={mine} onClick={then(() => app.compose({ kind: "new", accountId: c.accountId, to: [{ name, address }] }))}>
                       <span>{name || address}{mine && <span className="muted"> ({t("you")})</span>}</span>
                       {name && <span className="muted small">{address}</span>}
                     </button>
                     {!mine && (
-                      <button className="icon-button small" title={t("mailFrom", { name: name || address })} onClick={() => app.navigate({ name: "search", q: `from:${address}` })}>
+                      <button className="icon-button small" title={t("mailFrom", { name: name || address })} onClick={then(() => app.navigate({ name: "search", q: `from:${address}` }))}>
                         <Search size={13} />
                       </button>
                     )}

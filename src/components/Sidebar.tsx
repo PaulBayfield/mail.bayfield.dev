@@ -2,7 +2,7 @@
 // (as Calendar's calendars), unfolding to its folders.
 
 import { useEffect, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
-import { Archive, Ban, ChevronRight, Copy, FileText, Folder as FolderIcon, Layers, Pencil, Plus, Refresh, Send, Settings as SettingsIcon, SidebarGroup, SidebarNav, SidebarRow, SidebarScroll, Star, Trash, useShell } from "@paulbayfield/ui";
+import { Archive, Ban, ChevronRight, Compose, Copy, FileText, Folder as FolderIcon, Layers, Pencil, Plus, Refresh, Send, Settings as SettingsIcon, SidebarGroup, SidebarNav, SidebarRow, SidebarScroll, Star, Trash, useShell } from "@paulbayfield/ui";
 import { accountName, api, type Account, type Folder, type Role } from "../lib/api";
 import { useApp } from "../lib/app";
 import { endDrag, useDragged } from "../lib/drag";
@@ -32,12 +32,36 @@ export function useFolderName() {
 
 const unreadOf = (a: Account) => a.folders.find((f) => f.role === "inbox")?.unread ?? 0;
 
+/** "New message", at the top; on phones the drawer makes way for it. */
+export function ComposeButton() {
+  const { t } = useSettings();
+  const { compose } = useApp();
+  const { mobile, sidebarVisible, toggleSidebar } = useShell();
+  return (
+    <button
+      className="icon-button"
+      title={`${t("compose")} (C)`}
+      onClick={() => {
+        if (mobile && sidebarVisible) toggleSidebar();
+        compose({ kind: "new" });
+      }}
+    >
+      <Compose />
+    </button>
+  );
+}
+
 export function MailSidebar() {
   const { t, f, settings, update } = useSettings();
-  const { openSettings } = useShell();
+  const { openSettings, mobile, sidebarVisible, toggleSidebar } = useShell();
   const { copy } = useMenus();
   const app = useApp();
-  const { mailbox, route, navigate, addAccount, openMenu } = app;
+  const { mailbox, route, addAccount, openMenu } = app;
+  // On phones it's a drawer: it closes, even on the page already shown.
+  const navigate: typeof app.navigate = (...to) => {
+    if (mobile && sidebarVisible) toggleSidebar();
+    app.navigate(...to);
+  };
   const folderName = useFolderName();
   const accounts = mailbox?.accounts ?? [];
   const unread = accounts.reduce((n, a) => n + unreadOf(a), 0);

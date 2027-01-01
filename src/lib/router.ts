@@ -1,7 +1,7 @@
 // Address-bar routing: /inbox, /starred… a view over every account, /inbox/:account one of them,
 // /folder/:id, /search?q=. The open conversation is ?t=<id>.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export const VIEWS = ["inbox", "starred", "sent", "drafts", "all", "junk", "trash"] as const;
 export type View = (typeof VIEWS)[number];
@@ -31,9 +31,14 @@ function url(route: Route, open: string | null) {
 
 export function useRouter() {
   const [state, setState] = useState(read);
+  /** Going back to the list, which the browser does a little later. */
+  const leaving = useRef(false);
 
   useEffect(() => {
-    const onPop = () => setState(read());
+    const onPop = () => {
+      leaving.current = false;
+      setState(read());
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -48,8 +53,13 @@ export function useRouter() {
   /** Opens a conversation (null: closes it). Only the first one opened adds a step to go back to. */
   const open = useCallback((id: string | null) => {
     const now = read();
-    if (now.open === id) return;
-    history[now.open || !id ? "replaceState" : "pushState"](null, "", url(now.route, id));
+    if (now.open === id || leaving.current) return;
+    if (!id && history.state?.opened) {
+      // The step added when it was opened goes too, or "back" would first do nothing.
+      leaving.current = true;
+      history.back();
+    } else if (now.open || !id) history.replaceState(history.state, "", url(now.route, id));
+    else history.pushState({ opened: true }, "", url(now.route, id));
     setState({ route: now.route, open: id });
   }, []);
 

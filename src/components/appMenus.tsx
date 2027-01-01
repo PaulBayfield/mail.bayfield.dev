@@ -114,6 +114,8 @@ export function AppMenus({ refresh }: { refresh: () => void }) {
   const latest = useRef<(e: MouseEvent) => void>(() => {});
   latest.current = (e) => {
     if (e.defaultPrevented || e.shiftKey || !(e.target instanceof Element)) return;
+    // Held with a finger: selecting, pasting and links are the phone's.
+    if ((e as PointerEvent).pointerType === "touch" && !e.target.closest("[data-person]")) return;
     e.preventDefault();
     const el = e.target;
     if (el.closest(".context-menu, .tooltip")) return;

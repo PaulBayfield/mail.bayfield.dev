@@ -1,8 +1,8 @@
 // How the mail is laid out: the reading pane's place, the lines and spacing of the list. The whole
 // set is in Settings → Layout; the most used ones are also in the list's View menu.
 
-import { Check, PageHeader, Row, Select, Switch } from "@paulbayfield/ui";
-import { useSettings, type Settings } from "../lib/settings";
+import { Check, PageHeader, Row, Select, Switch, useShell } from "@paulbayfield/ui";
+import { SWIPES, useSettings, type Settings } from "../lib/settings";
 import type { MenuEntry } from "./menus";
 
 const PANES = ["right", "bottom", "off"] as const;
@@ -44,10 +44,19 @@ function Sketch({ pane }: { pane: (typeof PANES)[number] }) {
 
 export function LayoutPage() {
   const { t, settings, update } = useSettings();
+  const { mobile } = useShell();
+  const touch = mobile || matchMedia("(any-pointer: coarse)").matches;
   return (
     <>
-      <PageHeader title={t("layout")} hint={t("layoutHint")} />
-      <Row label={t("readingPane")} stack>
+      <PageHeader title={t("layout")} hint={t(mobile ? "layoutHintPhone" : "layoutHint")} />
+      {touch &&
+        (["swipeRight", "swipeLeft"] as const).map((side) => (
+          <Row key={side} label={t(side)} hint={side === "swipeRight" ? t("swipeHint") : undefined}>
+            <Select value={settings[side]} options={SWIPES.map((v) => [v, t(`swipe_${v}`)])} onChange={(v) => update({ [side]: v })} />
+          </Row>
+        ))}
+      {/* On phones there's one column: the list, or the conversation. */}
+      {!mobile && <Row label={t("readingPane")} stack>
         <div className="pane-choices" role="radiogroup" aria-label={t("readingPane")}>
           {PANES.map((v) => (
             <button key={v} role="radio" aria-checked={settings.pane === v} className={settings.pane === v ? "active" : ""} onClick={() => update({ pane: v })}>
@@ -56,7 +65,7 @@ export function LayoutPage() {
             </button>
           ))}
         </div>
-      </Row>
+      </Row>}
       <Row label={t("listLines")} hint={t("listLinesHint")}>
         <Select value={settings.lines} options={LINES.map((v) => [v, t(`lines_${v}`)])} onChange={(lines) => update({ lines })} />
       </Row>

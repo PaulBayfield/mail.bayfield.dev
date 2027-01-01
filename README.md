@@ -51,6 +51,8 @@ This is a personal project built for my own use, not a polished product: expect 
 - **Your layout**: reading pane on the right, below or hidden; one, two or three lines per
   conversation; three spacings; previews, initials and date groups on or off.
 - **Drag** conversations from the list to a folder: their account unfolds, the others refuse them.
+- **On a phone**: slide a conversation right or left to archive or delete it, or whatever you choose for
+  each side in Settings → Layout (read, star, move, spam, nothing); hold one to select several.
 - **Filters** to combine: unread, starred, attachments, sent directly to you, people you've written to,
   newsletters or none, period, account.
 - **Privacy mode** (`H`): mail, people and accounts are blurred until you hover them.

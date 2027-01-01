@@ -48,7 +48,9 @@ export function MailBody({ message: m, frame, onMenu }: { message: Message; fram
     // Wider than there's room for (a newsletter on a phone): made smaller, down to half its size.
     const fit = () => {
       doc.body.style.zoom = "";
-      const [need, room] = [doc.body.scrollWidth, doc.body.clientWidth];
+      const room = doc.body.clientWidth;
+      // What overflows covers the padding on its side.
+      const need = doc.body.scrollWidth > room + 1 ? doc.body.scrollWidth + parseFloat(getComputedStyle(doc.body).paddingRight) : room;
       if (need > room + 1) doc.body.style.zoom = String(Math.max(0.5, room / need));
       measure();
     };
@@ -81,7 +83,8 @@ export function MailBody({ message: m, frame, onMenu }: { message: Message; fram
     // Where a link really goes, whatever its text says.
     const linkAt = (e: Event) => (e.target as Element).closest?.("a[href], area[href]") ?? null;
     let on: Element | null = null;
-    doc.addEventListener("mouseover", (e) => {
+    doc.addEventListener("pointerover", (e) => {
+      if (e.pointerType === "touch") return;
       const a = linkAt(e);
       if (a === on) return;
       on = a;
@@ -95,7 +98,8 @@ export function MailBody({ message: m, frame, onMenu }: { message: Message; fram
       showTip(null);
     });
     doc.addEventListener("contextmenu", (e) => {
-      if (e.shiftKey) return;
+      // A finger held on the text selects it, on a link shows the phone's own menu.
+      if (e.shiftKey || (e as PointerEvent).pointerType === "touch") return;
       e.preventDefault();
       showTip(null);
       const f = ref.current!.getBoundingClientRect();

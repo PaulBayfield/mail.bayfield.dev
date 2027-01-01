@@ -4,6 +4,10 @@
 import { createSettings, type BaseSettings, type Formats, type Lang } from "@paulbayfield/ui";
 import { strings, type StringKey } from "./i18n";
 
+/** What sliding a conversation does, on a touch screen. */
+export const SWIPES = ["archive", "trash", "read", "star", "move", "junk", "none"] as const;
+export type Swipe = (typeof SWIPES)[number];
+
 export interface Settings extends BaseSettings {
   /** The conversation list's width, beside the reading pane. */
   listWidth: number;
@@ -32,6 +36,9 @@ export interface Settings extends BaseSettings {
   privacy: boolean;
   /** Opens the next conversation once one is archived or deleted. */
   advance: boolean;
+  /** Sliding a conversation to the right, and to the left. */
+  swipeRight: Swipe;
+  swipeLeft: Swipe;
   /** Accounts whose folders are unfolded in the sidebar. */
   openAccounts: string[];
   /** Desktop app: closing the window hides it. */
@@ -77,7 +84,7 @@ function mailFormats(lang: Lang, shared: Formats) {
 
 const store = createSettings<Settings, StringKey, ReturnType<typeof mailFormats>>({
   app: "mail",
-  defaults: { panel: false, listWidth: 460, listHeight: 320, pane: "right", lines: "auto", spacing: "normal", snippets: true, avatars: true, faces: true, whiteMail: false, groupDates: true, undoSend: 10, images: false, notifications: false, privacy: false, advance: true, openAccounts: [], closeToTray: true },
+  defaults: { panel: false, listWidth: 460, listHeight: 320, pane: "right", lines: "auto", spacing: "normal", snippets: true, avatars: true, faces: true, whiteMail: false, groupDates: true, undoSend: 10, images: false, notifications: false, privacy: false, advance: true, swipeRight: "archive", swipeLeft: "trash", openAccounts: [], closeToTray: true },
   strings,
   formats: mailFormats,
 });

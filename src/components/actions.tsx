@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Archive, Ban, Mail, Star, Trash } from "@paulbayfield/ui";
 import type { Action, Thread } from "../lib/api";
 import { useApp } from "../lib/app";
-import { useSettings, type T } from "../lib/settings";
+import { useSettings, type Swipe, type T } from "../lib/settings";
 import { FolderInput, Inbox, MailOpen } from "./icons";
 import { cleanEntries, type MenuEntry } from "./menus";
 import { useFolderName } from "./Sidebar";
@@ -16,6 +16,19 @@ export interface ActionButton {
   key?: string;
   danger?: boolean;
 }
+
+/** What sliding a conversation to one side does. */
+export interface SwipeButton {
+  kind: Swipe;
+  label: string;
+  icon: ReactNode;
+  /** It goes away with it. */
+  leaves: boolean;
+  run: () => void;
+}
+
+/** The actions each choice stands for, depending on where the conversation is and what it has. */
+const SWIPE_ACTIONS: Partial<Record<Swipe, Action[]>> = { archive: ["archive", "inbox"], trash: ["trash", "delete"], read: ["read", "unread"], star: ["star", "unstar"], junk: ["junk"] };
 
 type Target = Pick<Thread, "threadId" | "accountId" | "unread" | "flagged">;
 
@@ -83,7 +96,14 @@ export function useAct() {
     if (entries.length) setTimeout(() => app.openMenu(at?.x ?? innerWidth / 2 - 115, at?.y ?? 120, entries));
   };
 
-  return { buttons, menu, openMove, role };
+  const swipe = (kind: Swipe, thread: Target): SwipeButton | null => {
+    if (kind === "move") return { kind, label: t("move"), icon: <FolderInput />, leaves: false, run: () => openMove([thread]) };
+    const b = buttons([thread]).find((x) => SWIPE_ACTIONS[kind]?.includes(x.action));
+    // Deleting for good asks first.
+    return b ? { kind, label: t(b.action === "inbox" ? "inbox" : `swipe_${kind}`), icon: b.icon, leaves: kind !== "read" && kind !== "star" && b.action !== "delete", run: () => app.act(b.action, [thread]) } : null;
+  };
+
+  return { buttons, menu, openMove, swipe, role };
 }
 
 /** Who a conversation is with. */

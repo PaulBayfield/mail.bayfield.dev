@@ -226,6 +226,11 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
         </span>
         {button(t(size === "small" ? "expand" : "minimize"), size === "small" ? <Maximize size={13} /> : <Minus size={14} />, () => setSize(size === "small" ? "normal" : "small"), "hide-mobile-too")}
         {size !== "small" && button(t(size === "large" ? "minimize" : "expand"), size === "large" ? <Minimize size={13} /> : <Maximize size={13} />, () => setSize(size === "large" ? "normal" : "large"), "hide-mobile-too")}
+        {/* On phones it's here: the keyboard may cover the bottom. */}
+        <button type="button" className="primary-button phone-send" disabled={sending || uploads.length > 0} onClick={() => void send()}>
+          <Send size={14} />
+          {t("send")}
+        </button>
         {button(t("close"), <X size={15} />, () => void close())}
       </header>
       <div className="composer-fields">
@@ -307,7 +312,7 @@ export function Composer({ start, onClose, onSent }: { start: ComposerStart; onC
         )}
       </div>
       <footer className="composer-foot">
-        <button type="button" className="primary-button" title={`${t("send")} (Ctrl Enter)`} disabled={sending || uploads.length > 0} onClick={() => void send()}>
+        <button type="button" className="primary-button foot-send" title={`${t("send")} (Ctrl Enter)`} disabled={sending || uploads.length > 0} onClick={() => void send()}>
           <Send size={14} />
           {t("send")}
         </button>

@@ -2,7 +2,7 @@
 // avatar, or press X, to select several.
 
 import { Fragment, useEffect, useRef, type DragEvent, type MouseEvent } from "react";
-import { Check, Columns, FileText, Filter, Paperclip, Pencil, Search, Spinner, Star, Trash, X, useShell } from "@paulbayfield/ui";
+import { Check, Columns, FileText, Filter, MoreHorizontal, Paperclip, Pencil, Search, Spinner, Star, Trash, X, useShell } from "@paulbayfield/ui";
 import type { DraftRow, Thread } from "../lib/api";
 import { useApp } from "../lib/app";
 import { NO_FILTERS, isFiltered } from "../lib/filters";
@@ -13,13 +13,15 @@ import { FolderInput, Inbox } from "./icons";
 import { htmlText } from "./common";
 import { Face } from "./Face";
 import { FilterButton, FilterChips, type FilterProps } from "./FilterMenu";
+import { SwipeRow } from "./SwipeRow";
 import { useViewMenu } from "./ViewOptions";
 
 export function ThreadList({ filters, setFilters, serverSearch, setServerSearch }: FilterProps & { serverSearch: boolean; setServerSearch: (on: boolean) => void }) {
   const { t, f, settings } = useSettings();
   const app = useApp();
   const { list, route, open, selected, setSelected, account } = app;
-  const { menu, buttons } = useAct();
+  const { menu, buttons, swipe } = useAct();
+  const { mobile } = useShell();
   const last = useRef<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const threads = list.threads ?? [];
@@ -51,11 +53,12 @@ export function ThreadList({ filters, setFilters, serverSearch, setServerSearch 
 
   const click = (e: MouseEvent, th: Thread) => {
     if (e.shiftKey || e.ctrlKey || e.metaKey) return toggle(th, e.shiftKey);
+    // On phones, once one is selected, a tap anywhere on a row selects it too.
+    if (mobile && selected.size) return toggle(th, false);
     last.current = th.threadId;
     app.openThread(th.threadId);
   };
 
-  const { mobile } = useShell();
   const drag = (e: DragEvent, th: Thread) => {
     const targets = selected.has(th.threadId) ? threads.filter((x) => selected.has(x.threadId)) : [th];
     startDrag(e, targets, targets.length > 1 ? t("selectedCount", { n: targets.length }) : bare(th.subject) || t("noSubject"));
@@ -78,6 +81,7 @@ export function ThreadList({ filters, setFilters, serverSearch, setServerSearch 
           return (
             <Fragment key={th.threadId}>
             {heading && <h2 className="list-heading">{group}</h2>}
+            <SwipeRow left={swipe(settings.swipeLeft, th)} right={swipe(settings.swipeRight, th)} disabled={selected.size > 0} onHold={() => toggle(th, false)}>
             <div
               data-thread={th.threadId}
               className={`thread${th.unread ? " unread" : ""}${open === th.threadId ? " active" : ""}${isSelected ? " selected" : ""}`}
@@ -88,6 +92,8 @@ export function ThreadList({ filters, setFilters, serverSearch, setServerSearch 
               onContextMenu={(e) => {
                 if (e.shiftKey) return;
                 e.preventDefault();
+                // Held with a finger: selected instead (SwipeRow).
+                if ((e.nativeEvent as PointerEvent).pointerType === "touch") return;
                 const targets = isSelected ? threads.filter((x) => selected.has(x.threadId)) : [th];
                 app.openMenu(e.clientX, e.clientY, menu(targets));
               }}
@@ -134,6 +140,7 @@ export function ThreadList({ filters, setFilters, serverSearch, setServerSearch 
                 ))}
               </span>
             </div>
+            </SwipeRow>
             </Fragment>
           );
         })}
@@ -198,7 +205,7 @@ function ListBar({ filters, setFilters }: FilterProps) {
       <FilterButton filters={filters} setFilters={setFilters} />
       <button
         type="button"
-        className="icon-button hide-mobile"
+        className="icon-button hide-phone"
         title={t("view")}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
@@ -215,18 +222,23 @@ function SelectionBar() {
   const { t } = useSettings();
   const app = useApp();
   const { buttons, openMove } = useAct();
+  const { mobile } = useShell();
   const threads = (app.list.threads ?? []).filter((x) => app.selected.has(x.threadId));
+  const all = buttons(threads);
+  // Phones have room for these; the rest is in the menu.
+  const main = mobile ? all.filter((b) => ["archive", "inbox", "trash", "delete", "read", "unread"].includes(b.action)) : all;
+  const selectAll = () => app.setSelected(new Set((app.list.threads ?? []).map((x) => x.threadId)));
   return (
     <div className="list-bar" role="toolbar">
       <button className="icon-button" title={t("clearSelection")} onClick={() => app.setSelected(new Set())}>
         <X />
       </button>
-      <span className="list-selected">{t("selectedCount", { n: threads.length })}</span>
-      <button className="link-button hide-narrow" onClick={() => app.setSelected(new Set((app.list.threads ?? []).map((x) => x.threadId)))}>
+      <span className="list-selected">{mobile ? threads.length : t("selectedCount", { n: threads.length })}</span>
+      <button className="link-button hide-narrow" onClick={selectAll}>
         {t("selectAll")}
       </button>
       <span className="toolbar-spacer" />
-      {buttons(threads).map((b) => (
+      {main.map((b) => (
         <button key={b.action} className={`icon-button${b.danger ? " danger" : ""}`} title={b.label} onClick={() => app.act(b.action, threads)}>
           {b.icon}
         </button>
@@ -242,6 +254,20 @@ function SelectionBar() {
       >
         <FolderInput />
       </button>
+      {mobile && (
+        <button
+          className="icon-button"
+          title={t("more")}
+          onClick={() =>
+            app.openMenu(0, 0, [
+              { label: t("selectAll"), icon: <Check />, onClick: selectAll },
+              ...all.filter((b) => !main.includes(b)).map((b) => ({ label: b.label, icon: b.icon, onClick: () => app.act(b.action, threads) })),
+            ])
+          }
+        >
+          <MoreHorizontal />
+        </button>
+      )}
     </div>
   );
 }

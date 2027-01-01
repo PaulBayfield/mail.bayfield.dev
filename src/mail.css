@@ -75,6 +75,22 @@
 .thread.active { background: var(--active); color: var(--text); }
 .thread.selected { background: color-mix(in srgb, var(--primary) 12%, transparent); }
 .thread.unread::before { content: ""; position: absolute; left: 7px; top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+/* Under a finger (components/SwipeRow.tsx): what it does shows behind the row. */
+.swipe { position: relative; touch-action: pan-y; -webkit-touch-callout: none; }
+.swiping { overflow: hidden; border-radius: 7px; }
+.swiping > .thread { background: var(--bg); border-radius: 0; }
+.swipe-under { --c: var(--primary); position: absolute; inset: 0; display: flex; align-items: center; gap: 8px; padding: 0 20px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--text-muted); background: var(--bg-input); transition: background 120ms, color 120ms; }
+.swipe-under.left { flex-direction: row-reverse; }
+.swipe-under.is-archive { --c: #2b8a4f; }
+.swipe-under.is-trash { --c: #d23f3f; }
+.swipe-under.is-star { --c: #a86f00; }
+.swipe-under.is-junk { --c: #b3541e; }
+.swipe-under.is-move { --c: #6a5acd; }
+.swipe-under.armed { background: var(--c); color: #fff; }
+.swipe-under.is-read.armed { color: var(--on-primary); }
+.swipe-under svg { transition: transform 120ms; }
+.swipe-under.armed svg { transform: scale(1.2); }
+.swipe-under .starred-icon { color: inherit; }
 .thread-avatar { position: relative; width: 26px; height: 26px; display: grid; place-items: center; }
 .thread .avatar { margin: 0; background: var(--bg-input); color: var(--text-muted); font-size: 11px !important; }
 .thread.active .avatar { background: var(--bg-elevated); }
@@ -284,6 +300,8 @@
 .toast.sending { z-index: 59; }
 .fab { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 20; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow); }
 
+.phone-send { display: none; }
+
 /* ----- Accounts ----- */
 
 .welcome { margin: auto; width: min(400px, 100%); padding: 24px; display: flex; flex-direction: column; gap: 10px; text-align: center; }
@@ -340,6 +358,66 @@
   .hide-mobile-too { display: none; }
   .server-row { grid-template-columns: 1fr 70px; }
   .server-row select { grid-column: 1 / 3; }
+}
+
+@media (max-width: 760px) {
+  /* Room for fingers. */
+  .list-bar, .reader-bar { height: 52px; }
+  .list-bar .icon-button, .reader-bar .icon-button, .reader-bar .bar-button { width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .list-bar .list-search { height: 38px; }
+  .list-bar .list-search .icon-button { width: 30px; min-width: 30px; height: 30px; }
+  .list-bar svg, .reader-bar svg { width: 18px; height: 18px; }
+  .list-search svg { width: 16px; height: 16px; }
+  .list-selected { font-size: 16px; }
+  .columns { --row-1: 48px; --row-2: 66px; --row-3: 84px; }
+  .columns.spacing-compact { --row-1: 42px; --row-2: 56px; --row-3: 72px; }
+  .columns.spacing-roomy { --row-1: 56px; --row-2: 76px; --row-3: 96px; }
+  .thread { font-size: 14px; }
+  .list-scroll { padding: 6px 4px calc(88px + env(safe-area-inset-bottom)); }
+  /* Around the avatar too: it selects. */
+  .thread-avatar::before { content: ""; position: absolute; inset: -12px -8px -12px -16px; }
+  .hide-phone, .toolbar > .panel-toggle { display: none; }
+  .sidebar .sidebar-row { height: 40px; }
+  .account-group > .sidebar-row { padding-right: 46px; }
+  .account-toggle:not(.static) { width: 40px; height: 40px; top: 0; right: 0; }
+  .filter-chip { height: 30px; padding: 0 12px; border-radius: 15px; }
+
+  .reader-page { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+  .card-tools .icon-button.small { width: 36px; min-width: 36px; height: 36px; }
+  .card-head { gap: 8px; }
+  .reader-answer .text-button { flex: 1 1 auto; height: 40px; }
+  .file { width: 100%; }
+  .quote-toggle { height: 24px; padding: 0 12px; border-radius: 12px; }
+
+  /* Over the drawer and the panel it may be opened from. */
+  .composer { z-index: 36; }
+  .composer-head { height: 52px; gap: 6px; }
+  .composer-head .icon-button.small, .composer-foot .icon-button.small { width: 38px; min-width: 38px; height: 38px; }
+  .composer-foot { padding-left: 8px; padding-right: 8px; }
+  .phone-send { display: inline-flex; align-items: center; gap: 6px; height: 36px; flex: none; }
+  .foot-send { display: none; }
+  .field-line { min-height: 44px; }
+  .chip { height: 30px; }
+  .chip button { width: 24px; height: 24px; }
+  .suggestions { min-width: 0; width: 100%; }
+  .suggestions button { height: 44px; }
+  /* Under 16px, iPhones zoom in on a field and stay there. */
+  .list-search input, .subject-input, .chips input, .from-select, .editor, .text-field, .signature-area, .signature-source, .settings-modal select { font-size: 16px; }
+
+  /* Above the "new message" button. */
+  .toast { bottom: calc(80px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); width: max-content; }
+
+  /* Settings: the whole screen. */
+  .dialog-backdrop:has(> .settings-modal) { padding: 0; }
+  .settings-modal { width: 100%; height: 100%; border-radius: 0; }
+  .settings-nav { padding-right: 52px; scrollbar-width: none; }
+  .settings-nav::-webkit-scrollbar { display: none; }
+  .settings-nav-item { height: 38px; flex: none; }
+  .settings-content { position: static; }
+  .settings-modal { position: relative; }
+  .settings-close.icon-button { top: 0; right: 0; width: 48px; height: 58px; border-radius: 0; background: var(--bg-sidebar); }
+  .settings-page-header { padding-right: 0; }
+  .setting-row:has(> .setting-control > .switch) { flex-wrap: nowrap; }
 }
 
 /* ----- Right-click menus and tooltips (components/menus.tsx) ----- */
@@ -442,6 +520,17 @@
 }
 
 .context-menu { max-height: calc(100vh - 16px); overflow-y: auto; }
+/* On phones: from the bottom of the screen. */
+.sheet-backdrop { position: fixed; inset: 0; z-index: 999; background: rgba(0, 0, 0, 0.35); animation: fade-in 120ms ease-out; }
+.context-menu.sheet { inset: auto 0 0; max-height: 75%; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; overscroll-behavior: contain; animation: sheet-in 180ms ease-out; }
+@keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
+.sheet .menu-item { height: 44px; gap: 14px; padding: 0 12px; font-size: 15px; }
+.sheet .menu-item-label { overflow: hidden; text-overflow: ellipsis; }
+.sheet .menu-item-icon { width: 20px; }
+.sheet .menu-item svg { width: 18px; height: 18px; }
+.sheet .menu-item-shortcut { display: none; }
+.sheet .context-menu-header { padding: 8px 12px 6px; max-width: none; flex: none; }
+.sheet .menu-separator { flex: none; }
 .menu-item { flex: none; }
 .menu-item svg { width: 14px; height: 14px; }
 

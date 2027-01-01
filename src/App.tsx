@@ -4,6 +4,7 @@ import { accountName, api, type Action, type Conversation, type Draft, type Draf
 import { AppContext, type AppContextValue, type ComposeRequest } from "./lib/app";
 import { answer, blankBody, type Content } from "./lib/compose";
 import { invoke, isTauri } from "./lib/desktop";
+import { counted } from "./lib/i18n";
 import { escapeHtml } from "./lib/mailHtml";
 import { notify, refreshAll, useLive } from "./lib/live";
 import { VIEWS, useRouter } from "./lib/router";
@@ -17,7 +18,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { NO_FILTERS, type Filters } from "./lib/filters";
 import { ContextMenu, Tooltips, type MenuEntry, type MenuState } from "./components/menus";
 import { useSearch } from "./components/search";
-import { MailSidebar, useFolderName } from "./components/Sidebar";
+import { ComposeButton, MailSidebar, useFolderName } from "./components/Sidebar";
 import { useSettingsPages } from "./components/settings/pages";
 import { DraftList, ThreadList } from "./components/ThreadList";
 import { ThreadPanel } from "./components/ThreadPanel";
@@ -112,7 +113,7 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
     try {
       const { count, undo } = await api<{ count: number; undo: Undo }>(`/app/folders/${id}/read`, { method: "POST" });
       refreshAll();
-      done(count ? t("done_read", { n: count }) : t("nothingUnread"), undo);
+      done(count ? t("done_read", counted(count)) : t("nothingUnread"), undo);
     } catch (e) {
       toast((e as Error).message, "error");
     }
@@ -153,7 +154,7 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
       reloadMailbox();
       if (open && ids.has(open) && !leaves) threadReq.reload();
       if (options.quiet) return;
-      done(t(`done_${action}`, { n: ids.size }), undo);
+      done(t(`done_${action}`, counted(ids.size)), undo);
     } catch (e) {
       toast((e as Error).message, "error");
       refreshAll();
@@ -237,8 +238,8 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
     else if (e.type === "mail" && settings.notifications && !(document.hasFocus() && document.visibilityState === "visible")) {
       // Shown over other apps, where nothing can blur it.
       const open = () => navigate({ name: "inbox" }, { open: e.threadId });
-      if (settings.privacy) void notify(t("appName"), t("newMail", { n: e.count }), open);
-      else void notify(e.count > 1 ? t("newMail", { n: e.count }) : e.from, e.count > 1 ? `${e.from}: ${e.subject}` : e.subject || t("noSubject"), open);
+      if (settings.privacy) void notify(t("appName"), t("newMail", counted(e.count)), open);
+      else void notify(e.count > 1 ? t("newMail", counted(e.count)) : e.from, e.count > 1 ? `${e.from}: ${e.subject}` : e.subject || t("noSubject"), open);
     }
   });
 
@@ -348,7 +349,7 @@ function Shell({ me, setMe, signOut }: { me: Me; setMe: (me: Me) => void; signOu
       {deleting && (
         <ConfirmDialog
           title={t("deleteForever")}
-          text={t("deleteForeverText", { n: deleting.length })}
+          text={t("deleteForeverText", counted(deleting.length))}
           action={t("deleteForever")}
           onClose={() => setDeleting(null)}
           onConfirm={async () => {
@@ -488,11 +489,7 @@ function Frame({
         </>
       }
       sidebar={<MailSidebar />}
-      sidebarTop={
-        <button className="icon-button" title={`${t("compose")} (C)`} onClick={() => compose({ kind: "new" })}>
-          <Compose />
-        </button>
-      }
+      sidebarTop={<ComposeButton />}
       panel={<ThreadPanel conversation={conversation} />}
       onEscape={() => {
         if (menuOpen) return true;
@@ -516,7 +513,7 @@ function Frame({
         </>
       }
       fab={
-        !open && !none ? (
+        !open && !none && !selected.size ? (
           <button className="fab" aria-label={t("compose")} onClick={() => compose({ kind: "new" })}>
             <Compose size={20} />
           </button>

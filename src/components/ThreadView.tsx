@@ -22,7 +22,7 @@ import { Technical } from "./Technical";
 export function ThreadView({ conversation: c, loading, error }: { conversation: Conversation | undefined; loading: boolean; error: string | null }) {
   const { t, settings } = useSettings();
   const app = useApp();
-  const { mobile } = useShell();
+  const { mobile, togglePanel } = useShell();
   const { buttons, openMove, menu } = useAct();
   const folderName = useFolderName();
   const scroll = useRef<HTMLDivElement>(null);
@@ -37,7 +37,9 @@ export function ThreadView({ conversation: c, loading, error }: { conversation: 
 
   const target = [{ threadId: c.id, accountId: c.accountId, unread: c.messages.some((m) => !m.seen), flagged: c.messages.some((m) => m.flagged) }];
   const all = buttons(target);
-  const main = all.filter((b) => b.action === "archive" || b.action === "inbox");
+  // Phones have room for the most used ones; the rest is in the menu.
+  const main = all.filter((b) => ["archive", "inbox", ...(mobile ? ["trash", "delete", "read", "unread"] : [])].includes(b.action));
+  const rest = all.filter((b) => !main.includes(b));
   const last = c.messages.at(-1)!;
   const people = [...(last.recipients.to ?? []), ...(last.recipients.cc ?? [])].filter((a) => !app.isMe(a.address));
   const folders = [...new Map(c.messages.flatMap((m) => m.folders).map((x) => [x.id, x])).values()].filter((x) => x.role !== "sent" || c.messages.every((m) => app.isMe(m.fromAddress)));
@@ -58,6 +60,7 @@ export function ThreadView({ conversation: c, loading, error }: { conversation: 
             <ArrowLeft />
           </button>
         )}
+        {mobile && <span className="toolbar-spacer" />}
         {main.map((b) => (
           <button key={b.action} className="bar-button" title={`${b.label}${b.key ? ` (${b.key})` : ""}`} onClick={() => app.act(b.action, target)}>
             {b.icon}
@@ -75,11 +78,26 @@ export function ThreadView({ conversation: c, loading, error }: { conversation: 
           <FolderInput />
           <span className="hide-narrow">{t("move")}</span>
         </button>
-        {all.filter((b) => !main.includes(b)).map((b) => (
+        {!mobile && rest.map((b) => (
           <button key={b.action} className={`icon-button${b.danger ? " danger" : ""}`} title={`${b.label}${b.key ? ` (${b.key})` : ""}`} onClick={() => app.act(b.action, target)}>
             {b.icon}
           </button>
         ))}
+        {mobile && (
+          <button
+            className="icon-button"
+            title={t("more")}
+            onClick={() =>
+              app.openMenu(0, 0, [
+                ...rest.map((b) => ({ label: b.label, icon: b.icon, onClick: () => app.act(b.action, target) })),
+                "separator",
+                { label: t("details"), icon: <Info />, onClick: togglePanel },
+              ])
+            }
+          >
+            <MoreHorizontal />
+          </button>
+        )}
       </div>
       <div className="reader-scroll" ref={scroll}>
         <div className="reader-page">
@@ -159,6 +177,7 @@ function Cards({ messages }: { messages: Message[] }) {
 function Card({ message: m, open, toggle }: { message: Message; open: boolean; toggle: () => void }) {
   const { t, f } = useSettings();
   const app = useApp();
+  const { mobile } = useShell();
   const toast = useToast();
   const [details, setDetails] = useState(false);
   const [tech, setTech] = useState(false);
@@ -240,7 +259,7 @@ function Card({ message: m, open, toggle }: { message: Message; open: boolean; t
           </span>
         )}
         <time className="card-time" dateTime={m.date} title={f.fullDate(m.date)}>
-          {f.ago(m.date)}
+          {mobile ? f.when(m.date) : f.ago(m.date)}
         </time>
       </header>
       {open && (
